@@ -228,6 +228,7 @@ export async function viewAssetForm(h, id) {
         <button class="btn ps-btn" id="ps-copy">⧉ Copiar</button>
       </div>` : ''}
     <h1 class="asset-h1">${h.esc(wasSaved ? assetLabel(a) : 'Nuevo activo')}${wasSaved ? '' : ' <span class="muted tag">borrador</span>'}</h1>
+    ${a.preloaded ? `<div class="card pre-card" id="pre-card"></div>` : ''}
     ${a.copied_from ? `<p class="copied-note">⧉ Copia de <strong>${h.esc(a.copied_from.display_id || 'otro activo')}</strong>. Revisa edificio, piso y departamento, y toma la placa de este equipo.</p>` : ''}
     <div class="card ctx">
       <button type="button" class="ctx-btn" id="c-b"></button>
@@ -236,7 +237,7 @@ export async function viewAssetForm(h, id) {
     </div>
     <div class="card" id="slot-photos"></div>
     <div class="card" id="slot-audio"></div>
-    <div class="card"><label for="notes">Notas</label><textarea id="notes" rows="4" placeholder="Lo que veas: tipo de equipo, estado, capacidad, observaciones…">${h.esc(a.notes)}</textarea></div>
+    <div class="card"><label for="notes">Notas</label><textarea id="notes" rows="${a.preloaded ? 9 : 4}" placeholder="Lo que veas: tipo de equipo, estado, capacidad, observaciones…">${h.esc(a.notes)}</textarea></div>
     <p id="f-msg" class="bad" role="alert"></p>
     <div class="savebar">
       ${wasSaved
@@ -313,12 +314,30 @@ export async function viewAssetForm(h, id) {
     return !!h.state.project?.valuer_code;
   };
 
+  // Preloaded assets: status card + "Marcar inspeccionado" (only the button is required).
+  const paintPre = () => {
+    const el = $('#pre-card'); if (!el) return;
+    const done = !!a.inspected_at;
+    el.classList.toggle('done', done);
+    el.innerHTML = `<div class="pre-head"><span class="chip ${done ? 'done' : 'pending'}">${done ? '✓ Inspeccionado' : 'Por inspeccionar'}</span><span class="muted small">Precargado${a.typing_input_order ? ` · <strong>TIO ${h.esc(a.typing_input_order)}</strong>` : ''}</span></div>
+      <p class="small muted">${done ? `Verificado el ${h.esc(new Date(a.inspected_at).toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' }))}.` : 'Viene de la lista previa. Verifícalo en sitio: agrega fotos, placa y voz, corrige la ubicación y márcalo.'}</p>
+      <button type="button" class="btn ${done ? '' : 'primary'}" id="s-insp">${done ? 'Desmarcar inspeccionado' : '✓ Marcar inspeccionado'}</button>`;
+    $('#s-insp').onclick = async () => {
+      a.inspected_at = a.inspected_at ? null : nowIso();
+      paintPre();
+      await persist();
+      if (a.inspected_at) { try { navigator.vibrate?.(40); } catch (_) { /* ignore */ } }
+    };
+  };
+  paintPre();
+
   const save = async (next) => {
     msg('');
     await flushNotes();
+    const c = await mediaCounts(a.id);
+    if (wasSaved && !changed && c.photo === openCounts.photo && c.audio === openCounts.audio && a.display_id) { await chain; leave(); h.navigate(next ? '#/nuevo' : '#/'); return; } // nothing edited: just leave
     if (!a.building_code) { msg('Elige un edificio.'); $('#c-b').focus(); return; }
     if (!a.floor) { msg('Elige un piso.'); $('#c-f').focus(); return; }
-    const c = await mediaCounts(a.id);
     if (!a.notes.trim() && !c.photo && !c.audio && !c.chunk) { msg('Agrega al menos una foto, nota de voz o nota de texto.'); return; }
     if (!(await ensureValuer())) { msg('Sin código de valuador no se puede asignar el ID.'); return; }
     try {
@@ -358,7 +377,7 @@ export async function viewAssetForm(h, id) {
 
 // ---------- home list ----------
 const filters = { pid: null, quick: 'all', b: '', f: '', d: '', q: '', limit: 50 };
-const QUICK = { all: 'Todos', today: 'Hoy', nophoto: 'Sin foto', nonote: 'Sin nota', pending: 'Por exportar', copied: 'Copias' };
+const QUICK = { all: 'Todos', toinspect: 'Por inspeccionar', today: 'Hoy', nophoto: 'Sin foto', nonote: 'Sin nota', pending: 'Por exportar', copied: 'Copias' };
 
 export async function viewHome(h, params) {
   leave();
@@ -378,9 +397,11 @@ export async function viewHome(h, params) {
     if (!draft) draft = dr;
   }
   const saved = all.filter((x) => x.status === 'saved').sort((x, y) => (y.created_at || '').localeCompare(x.created_at || ''));
-  const today = saved.filter((x) => (x.created_at || '').slice(0, 10) === todayKey()).length;
+  const today = saved.filter((x) => !x.preloaded && (x.created_at || '').slice(0, 10) === todayKey()).length; // field captures only
   const pending = saved.filter(isPending).length;
   const noPhoto = saved.filter((x) => !countsOf(media, x.id).photo).length;
+  const pre = saved.filter((x) => x.preloaded);
+  const preDone = pre.filter((x) => x.inspected_at).length;
   // Backup reminder: records neither backed up nor exported (both put the data outside the phone).
   const lastBackup = await db.getSetting(`last_backup|${pid}`, '');
   const unsafe = saved.filter((a) => String(a.updated_at) > String(lastBackup || '') && isPending(a));
@@ -402,7 +423,7 @@ export async function viewHome(h, params) {
   const floorsSeen = FLOORS.filter((f) => saved.some((x) => x.floor === f));
   const deptsSeen = [...new Set(saved.map((x) => x.department).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'es'));
   const opt = (arr, cur, lab = (v) => v) => arr.map((v) => `<option value="${h.esc(v)}"${v === cur ? ' selected' : ''}>${h.esc(lab(v))}</option>`).join('');
-  const quickCount = { all: saved.length, today, nophoto: noPhoto, pending };
+  const quickCount = { all: saved.length, today, nophoto: noPhoto, pending, toinspect: pre.length - preDone };
 
   h.$app.innerHTML = `
     <section class="hero">
@@ -419,6 +440,8 @@ export async function viewHome(h, params) {
     ${draft ? `<div class="card draft"><strong>${draft.copied_from ? 'Tienes una copia sin guardar' : 'Tienes un borrador sin guardar'}</strong><p class="muted">${h.esc([draft.building_code, draft.floor && floorLabel(draft.floor), draft.department].filter(Boolean).join(' · ') || 'Sin contexto')}</p>
       <div class="row"><a class="btn primary" href="#/activo?id=${h.esc(draft.id)}">Continuar</a></div></div>` : ''}
     <a class="btn big primary" href="#/nuevo" id="new-asset">+ Nuevo activo</a>
+    ${pre.length ? `<a class="card pre-prog" href="#/?f=toinspect"><div class="bprog-head"><strong>Precarga: ${preDone} de ${pre.length} inspeccionados</strong><span>${Math.round((preDone / pre.length) * 100)} %</span></div>
+      <div class="bar"><i style="width:${(preDone / pre.length) * 100}%"></i></div><span class="muted small">${pre.length - preDone} por inspeccionar · toca para verlos</span></a>` : ''}
     <div class="stats">
       <div><strong>${today}</strong><span>activos hoy</span></div>
       <div><strong>${saved.length}</strong><span>activos total</span></div>
@@ -426,7 +449,7 @@ export async function viewHome(h, params) {
       <a href="#/edificios" class="st-b"><strong>${nInspected}<small>/${nB}</small></strong><span>edificios listos</span></a>
     </div>
     <div class="section-title">Activos registrados</div>
-    <div class="qchips" role="group" aria-label="Filtro rápido">${Object.entries(QUICK).map(([k, l]) => `<button type="button" class="qchip${filters.quick === k ? ' on' : ''}${k === 'nophoto' && noPhoto ? ' warn' : ''}" data-q="${k}">${l}${quickCount[k] != null ? ` <b>${quickCount[k]}</b>` : ''}</button>`).join('')}</div>
+    <div class="qchips" role="group" aria-label="Filtro rápido">${Object.entries(QUICK).filter(([k]) => k !== 'toinspect' || pre.length).map(([k, l]) => `<button type="button" class="qchip${filters.quick === k ? ' on' : ''}${k === 'nophoto' && noPhoto ? ' warn' : ''}" data-q="${k}">${l}${quickCount[k] != null ? ` <b>${quickCount[k]}</b>` : ''}</button>`).join('')}</div>
     <div class="card">
       <input id="f-q" type="search" placeholder="Buscar ID, notas, edificio, departamento…" aria-label="Buscar" value="${h.esc(filters.q)}">
       <div class="row filters">
@@ -448,11 +471,12 @@ export async function viewHome(h, params) {
   const quickPass = (x) => {
     const c = countsOf(media, x.id);
     switch (filters.quick) {
-      case 'today': return (x.created_at || '').slice(0, 10) === todayKey();
+      case 'today': return (x.preloaded ? String(x.inspected_at || '') : String(x.created_at || '')).slice(0, 10) === todayKey();
       case 'nophoto': return !c.photo;
       case 'nonote': return !String(x.notes || '').trim() && !c.audio;
       case 'pending': return isPending(x);
       case 'copied': return !!x.copied_from;
+      case 'toinspect': return !!x.preloaded && !x.inspected_at;
       default: return true;
     }
   };
@@ -460,7 +484,7 @@ export async function viewHome(h, params) {
     urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
     const q = normSearch(filters.q).trim();
     const rows = saved.filter((x) => quickPass(x) && (!filters.b || x.building_code === filters.b) && (!filters.f || x.floor === filters.f) && (!filters.d || x.department === filters.d)
-      && (!q || normSearch([x.display_id, x.notes, x.building_code, x.building_name, x.department, x.floor, '#' + x.seq].join(' ')).includes(q)));
+      && (!q || normSearch([x.display_id, x.notes, x.building_code, x.building_name, x.department, x.floor, '#' + x.seq, x.typing_input_order ? 'TIO ' + x.typing_input_order : ''].join(' ')).includes(q)));
     if (!rows.length) { $list.innerHTML = `<div class="card empty-state"><span class="big-emoji">${saved.length ? '🔍' : '📋'}</span><strong>${saved.length ? 'Ningún activo coincide' : 'Aún no hay activos'}</strong><p class="muted">${saved.length ? 'Prueba con otros filtros o borra la búsqueda.' : 'Toca “+ Nuevo activo” para registrar el primero.'}</p></div>`; return; }
     const page = rows.slice(0, filters.limit);
     $list.innerHTML = `<p class="muted small list-count">${rows.length} activo${rows.length === 1 ? '' : 's'}</p><ul class="assets">${page.map((x) => {
@@ -469,7 +493,7 @@ export async function viewHome(h, params) {
       <span class="thumb" aria-hidden="true"></span>
       <span class="info"><strong class="aid">${h.esc(assetLabel(x))}</strong>
       <span>${h.esc(x.building_code)} · ${h.esc(floorLabel(x.floor))} · ${h.esc(x.department || '—')}</span>
-      <span class="chips"><span class="chip${c.photo ? '' : ' warn'}">📷 ${c.photo}</span><span class="chip">🎙 ${c.audio}</span>${x.copied_from ? '<span class="chip">⧉ copia</span>' : ''}${isPending(x) ? '<span class="chip pending">por exportar</span>' : '<span class="chip done">exportado ✓</span>'}</span>
+      <span class="chips"><span class="chip${c.photo ? '' : ' warn'}">📷 ${c.photo}</span><span class="chip">🎙 ${c.audio}</span>${x.preloaded ? (x.inspected_at ? '<span class="chip done">✓ inspeccionado</span>' : '<span class="chip pending">por inspeccionar</span>') : ''}${x.typing_input_order ? `<span class="chip">TIO ${h.esc(x.typing_input_order)}</span>` : ''}${x.copied_from ? '<span class="chip">⧉ copia</span>' : ''}${isPending(x) ? '<span class="chip pending">por exportar</span>' : '<span class="chip done">exportado ✓</span>'}</span>
       ${x.notes ? `<span class="muted note">${h.esc(x.notes.slice(0, 90))}</span>` : ''}</span></a></li>`;
     }).join('')}</ul>
       ${rows.length > page.length ? `<button class="btn big" id="more">Mostrar más (${rows.length - page.length})</button>` : ''}`;

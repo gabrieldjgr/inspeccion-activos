@@ -200,7 +200,8 @@ export const emptyFieldLabels = (fields, { includeOffice = false } = {}) => DATA
 export function buildingStatus(b, counts) {
   const photos = counts?.photo || 0;
   if (b.inspected_at && photos > 0) return 'inspected';
-  if (photos || counts?.audio || counts?.chunk || String(b.notes || '').trim() || b.field_updated_at) return 'in_progress';
+  // Imported data (fields or notes from a precharge) never counts: only what was captured in the field.
+  if (photos || counts?.audio || counts?.chunk || b.field_updated_at) return 'in_progress';
   return 'pending';
 }
 export const STATUS_LABEL = { pending: 'Pendiente', in_progress: 'En proceso', inspected: 'Inspeccionado' };

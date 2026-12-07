@@ -2,7 +2,7 @@
 
 App web instalable para registrar activos en campo, 100 % offline después de la primera carga. Sitio estático (HTML + CSS + JS, sin build) pensado para GitHub Pages. La especificación completa está en `BRIEF_App_Inspeccion_Activos.md`.
 
-**Estado: v0.3.6 — plan v0.3 completo: F0 (proyectos), F1 (captura rápida), F2 (edificios), F3 (plantilla e importación), F4 (exportación para IA), F5 (reporte PDF) y F6 (pulido, temas y proyecto de prueba).** Sobre la base v0.2 (registro, fotos, audio, exportación ZIP, respaldo) se agregan proyectos, código de valuador, paquete de proyecto y la migración segura de los datos existentes. Verificado en Chromium de escritorio con pruebas automatizadas (migración v1→v2 con datos reales de v0.2.2, fallo simulado a mitad de la migración, aislamiento entre proyectos, paquetes y restauración de respaldos v1/v2). **Sin probar aún en dispositivo real:** cámara, micrófono, compartir y modo avión (ver pruebas manuales abajo).
+**Estado: v0.3.7 — activos precargados (M&E) además del plan v0.3 completo: F0 (proyectos), F1 (captura rápida), F2 (edificios), F3 (plantilla e importación), F4 (exportación para IA), F5 (reporte PDF) y F6 (pulido, temas y proyecto de prueba).** Sobre la base v0.2 (registro, fotos, audio, exportación ZIP, respaldo) se agregan proyectos, código de valuador, paquete de proyecto y la migración segura de los datos existentes. Verificado en Chromium de escritorio con pruebas automatizadas (migración v1→v2 con datos reales de v0.2.2, fallo simulado a mitad de la migración, aislamiento entre proyectos, paquetes y restauración de respaldos v1/v2). **Sin probar aún en dispositivo real:** cámara, micrófono, compartir y modo avión (ver pruebas manuales abajo).
 
 ## Estructura
 
@@ -14,6 +14,7 @@ js/    app.js (rutas, ajustes, edificios) · assets.js (formulario, lista, depar
        bldg-import.js (plantilla e importación de edificios) · xlsx.js (lector/escritor .xlsx mínimo sobre fflate)
        ai-export.js (ZIP para IA: estructura, índice, README_IA) · ziputil.js (ZIP, SHA-256) · export.js (pantalla Exportar, respaldo)
        report.js (reporte de avance) · pdf.js (generador de PDF mínimo, Helvetica WinAnsi) · demo.js (Proyecto Test)
+       asset-import.js (precarga de activos: hoja M&E / plantilla de activos)
        photos.js · audio.js · export.js · db.js (IndexedDB) · csv.js · version.js
 css/   photos.css · audio.css · export.css      vendor/ fflate.esm.js (ZIP, vendorizado)
 icons/ iconos PNG (any, maskable, apple-touch)
@@ -88,6 +89,23 @@ Se comparte con la hoja de compartir del teléfono (WhatsApp, Teams, Outlook, Dr
 - **Recordatorio**: en Inicio, si hay ≥ 25 activos (o alguno de hace más de 48 h) sin respaldo ni exportación, aparece un aviso con acceso a Exportar (se puede posponer).
 - **Ayuda** reescrita como guía rápida de primeros pasos, captura, edificios, exportación y consejos de campo.
 - Corrige: en la primera visita con service worker la app se recargaba sola una vez (podía interrumpir el arranque); campos ocultos con `hidden` que seguían visibles (fechas en Exportar).
+
+## Activos precargados (v0.3.7)
+
+Se puede precargar la lista de maquinaria y equipo (M&E) y verificarla en planta.
+
+- **Importar**: Edificios → **⬆ Importar Excel**. Un mismo archivo puede traer edificios, activos o ambos: la *Plantilla de activos* de la app (Edificios → Precarga → *Plantilla de activos*) o directamente el **costing template** (hojas de edificios y **M&E**; la hoja **Mobile** nunca se importa). La vista previa muestra edificios y activos por separado (nuevos, ya existentes, filas con error, edificios que se crearán).
+- **Cada activo precargado** recibe:
+  - ID `{EDIFICIO}-P{TIO}` (p. ej. `B1-P004`) y el campo `typing_input_order` (**TIO**) para cruzar con la columna *Typing Input Order* del Excel de costeo (se ve en la lista y se puede buscar: “TIO 4”);
+  - una **nota** con todos los datos de la fila concatenados (`[PRECARGA · TIO n] descripción`, marca, modelo, serie, año, tamaño, condición, lote padre, ubicación original, notas de campo…), que el valuador puede ampliar;
+  - los campos originales en `prelist` (van al ZIP para la IA);
+  - estado **Por inspeccionar**. En el activo, **✓ Marcar inspeccionado** (no exige foto); se puede desmarcar. La columna *Inspected* = YES del archivo los importa ya inspeccionados.
+- Ubicación: edificio sin código → `SIN-EDIF` (reasignar en sitio); se crean los edificios que falten (`YARD`, `THROUGHOUT`…). Pisos: `MEZZ` → MEZZANINE 1, `YARD`/`OUT` → EXTERIOR, `ROOF` → AZOTEA, `THROUGHOUT` → TODA LA PLANTA (nuevos valores en la lista de pisos). Los departamentos se agregan al proyecto.
+- **Líneas de lote** (*Part of a Lot? = YES*): cada línea es un activo; su nota indica el lote padre (la fila anterior sin YES) con su TIO.
+- Se pueden **agregar más activos** en sitio como siempre (`B5-GA-A001`…). Reimportar el mismo archivo no duplica (cruce por TIO); opción de actualizar nota/ubicación de los que aún no se inspeccionan.
+- Avance: tarjeta *Precarga: X de Y inspeccionados* en Inicio (filtro **Por inspeccionar**), conteo por edificio en Edificios, aviso en Exportar y tabla por edificio en el reporte PDF.
+- Exportación para IA (esquema 3): `preloaded`, `typing_input_order`, `inspected_at`, `prelist` y aviso `no_inspeccionado`; `README_IA.md` explica cómo usarlos.
+- Importar edificios ahora acepta una columna **Notes**, ignora las filas de la plantilla que solo tienen código y resume en un aviso por columna las fórmulas sin valor calculado. Las notas o datos importados no cambian el estado del edificio (sigue *Pendiente* hasta capturar algo en campo).
 
 ## Formato del CSV de edificios
 
@@ -257,3 +275,12 @@ La app solo graba los audios. Para transcribirlos en tu PC (Whisper local, espa�
 4. Proyectos → *Respaldo* de un proyecto → restaurarlo en otro teléfono.
 5. Registrar 25 activos sin exportar: debe aparecer el recordatorio en Inicio.
 6. Teléfono que ya tenía la app (v0.3.5): actualizar → no debe aparecer el proyecto de prueba automáticamente.
+
+## Pruebas manuales — v0.3.7 (activos precargados)
+
+1. Crear el proyecto real → Edificios → *Importar Excel* → archivo de precarga (o el costing template). Revisar la vista previa (edificios + activos, hoja Mobile no importada) → Importar.
+2. Inicio: tarjeta *Precarga: 0 de N*. Tocarla → filtro *Por inspeccionar*. Buscar “TIO 25”.
+3. Abrir un precargado: nota con todos los datos, TIO arriba. Tomar placa, dictar, *Marcar inspeccionado* → *Listo*.
+4. Un activo en SIN-EDIF: reasignar edificio y piso → su ID cambia y conserva el TIO.
+5. Agregar un activo nuevo en un edificio con precargados: recibe `B5-GA-A001`.
+6. Exportar → el ZIP trae `typing_input_order` en `activos.csv`; el reporte PDF muestra la tabla de precarga por edificio.

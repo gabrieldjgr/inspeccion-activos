@@ -2,7 +2,8 @@
 // data before going to the field. Photos are drawn on a canvas (machines and legible nameplates), nothing is
 // downloaded. Can be deleted from Proyectos and loaded again at any time.
 import * as db from './db.js';
-import { nowIso, blobId, saveAsset, newDraft, deleteAsset } from './data.js';
+import { nowIso, blobId, saveAsset, newDraft, deleteAsset, importPreloadedAssets } from './data.js';
+import { buildNote, mapFloor, displayIdForTio } from './asset-import.js';
 import { createProject, setActiveProject } from './projects.js';
 
 export const DEMO_FLAG = 'demo_seeded';
@@ -138,6 +139,15 @@ export async function seedDemo({ inspector = '', deviceId = null } = {}) {
     await db.put('assets', copy);
     await saveAsset(copy);
   }
+  // Preloaded assets (as if imported from an M&E list): one already inspected, two to verify on site.
+  const PRE = [
+    { tio: '101', building: 'B3', floor: '1', department: 'Servicios', description: 'UNINTERRUPTIBLE POWER SUPPLY', make: 'EATON', model: '93PM', year: '2016', size: '50 KVA', field_notes: 'PRELIST FROM CLIENT DOCUMENTS - VERIFY ON SITE', inspected: true },
+    { tio: '102', building: 'B3', floor: '2', department: 'Servicios', description: 'ROOFTOP HVAC UNIT', make: 'CARRIER', model: '48FC', size: '15 TON', condition: 'GOOD', field_notes: 'PRELIST FROM CLIENT DOCUMENTS - VERIFY ON SITE' },
+    { tio: '103', building: 'B2', floor: '1', department: 'Almacén', qty: '2', description: 'DOCK LEVELERS', make: 'RITE-HITE', size: '6 FT X 8 FT, 30,000 LB', field_notes: 'PRELIST FROM CLIENT DOCUMENTS - VERIFY ON SITE' }
+  ];
+  await importPreloadedAssets(pid, {
+    creates: PRE.map(({ inspected, ...f }) => ({ building: bByCode[f.building], row: { tio: f.tio, floor: mapFloor(f.floor), department: f.department, note: buildNote(f, null), prelist: f, inspected } }))
+  }, { deviceId, displayIdFor: displayIdForTio });
   await setActiveProject(pid);
   await db.setSetting(DEMO_FLAG, true);
   return db.get('projects', pid);
