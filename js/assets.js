@@ -377,6 +377,71 @@ export async function viewAssetForm(h, id) {
 
 // ---------- home list ----------
 const filters = { pid: null, quick: 'all', b: '', f: '', d: '', q: '', limit: 50 };
+
+// ---------- multi-level sort of the asset list (saved in settings 'list_sort') ----------
+export const SORT_KEYS = {
+  building: 'Edificio', floor: 'Piso', department: 'Departamento', id: 'ID del activo', tio: 'TIO (precarga)',
+  created: 'Fecha de registro', inspected: 'Estado de inspección'
+};
+export const DEFAULT_SORT = [{ key: 'building', dir: 'asc' }, { key: 'floor', dir: 'desc' }, { key: 'department', dir: 'asc' }];
+const natural = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'es', { numeric: true, sensitivity: 'base' });
+const OUTSIDE_FLOORS = new Set(['EXTERIOR', 'TODA LA PLANTA']);
+const floorRank = (f) => { const i = FLOORS.indexOf(f); return i < 0 ? (f ? FLOORS.length : -1) : i; };
+const sortValue = { // [isEmpty, compare]
+  building: (x) => x.building_code, department: (x) => x.department, id: (x) => x.display_id, created: (x) => x.created_at,
+  tio: (x) => x.typing_input_order, floor: (x) => x.floor, inspected: (x) => (x.preloaded && !x.inspected_at ? 0 : 1)
+};
+function compareBy(level) {
+  const get = sortValue[level.key] || sortValue.building;
+  const sign = level.dir === 'desc' ? -1 : 1;
+  return (a, b) => {
+    const va = get(a); const vb = get(b);
+    const ea = va == null || va === ''; const eb = vb == null || vb === '';
+    if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1; // empty values always last
+    if (level.key === 'floor') {
+      // Outside / plant-wide are not levels of the building: always after the real floors, in both directions.
+      const oa = OUTSIDE_FLOORS.has(va); const ob = OUTSIDE_FLOORS.has(vb);
+      if (oa || ob) return oa === ob ? natural(va, vb) : oa ? 1 : -1;
+      return sign * (floorRank(va) - floorRank(vb));
+    }
+    if (level.key === 'tio' || level.key === 'inspected') return sign * (Number(va) - Number(vb) || natural(va, vb));
+    return sign * natural(va, vb);
+  };
+}
+export function sortAssets(list, levels) {
+  const cmps = [...(levels || DEFAULT_SORT).filter((l) => SORT_KEYS[l.key]).map(compareBy), compareBy({ key: 'id', dir: 'asc' })];
+  return list.slice().sort((a, b) => { for (const c of cmps) { const r = c(a, b); if (r) return r; } return 0; });
+}
+const sortSummary = (levels) => levels.map((l) => `${SORT_KEYS[l.key]} ${l.dir === 'desc' ? '↓' : '↑'}`).join(' · ');
+
+// Dialog to configure up to 4 levels. Resolves with the new levels or null.
+function sortDialog(h, levels) {
+  return new Promise((resolve) => {
+    const d = h.$dlg;
+    let cur = levels.map((l) => ({ ...l }));
+    let result = null;
+    const draw = () => {
+      d.innerHTML = `<h2 style="margin-top:0">Ordenar activos</h2>
+        <p class="muted small">Primero por el nivel 1; si empatan, por el 2, y así.</p>
+        <div class="sort-levels">${cur.map((l, i) => `<div class="sort-row"><span class="hnum">${i + 1}</span>
+          <select data-i="${i}" class="sort-key" aria-label="Nivel ${i + 1}">${Object.entries(SORT_KEYS).map(([k, t]) => `<option value="${k}"${k === l.key ? ' selected' : ''}>${t}</option>`).join('')}</select>
+          <button type="button" class="btn sort-dir" data-i="${i}" aria-label="Cambiar sentido">${l.dir === 'desc' ? '↓ Desc' : '↑ Asc'}</button>
+          <button type="button" class="btn sort-del" data-i="${i}" aria-label="Quitar nivel"${cur.length === 1 ? ' disabled' : ''}>✕</button></div>`).join('')}</div>
+        ${cur.length < 4 ? '<button type="button" class="btn" id="sort-add">+ Agregar nivel</button>' : ''}
+        <div class="actions"><button class="btn primary" id="sort-ok">Aplicar</button><button class="btn" id="sort-reset">Restablecer (Edificio ↑ · Piso ↓ · Departamento ↑)</button><button class="btn" id="sort-cancel">Cancelar</button></div>`;
+      d.querySelectorAll('.sort-key').forEach((el) => (el.onchange = () => { cur[+el.dataset.i].key = el.value; }));
+      d.querySelectorAll('.sort-dir').forEach((el) => (el.onclick = () => { const l = cur[+el.dataset.i]; l.dir = l.dir === 'desc' ? 'asc' : 'desc'; draw(); }));
+      d.querySelectorAll('.sort-del').forEach((el) => (el.onclick = () => { cur.splice(+el.dataset.i, 1); draw(); }));
+      const add = d.querySelector('#sort-add'); if (add) add.onclick = () => { const used = new Set(cur.map((l) => l.key)); cur.push({ key: Object.keys(SORT_KEYS).find((k) => !used.has(k)) || 'id', dir: 'asc' }); draw(); };
+      d.querySelector('#sort-ok').onclick = () => { result = cur; d.close(); };
+      d.querySelector('#sort-reset').onclick = () => { result = DEFAULT_SORT.map((l) => ({ ...l })); d.close(); };
+      d.querySelector('#sort-cancel').onclick = () => d.close();
+    };
+    d.onclose = () => resolve(result);
+    draw();
+    d.showModal();
+  });
+}
 const QUICK = { all: 'Todos', toinspect: 'Por inspeccionar', today: 'Hoy', nophoto: 'Sin foto', nonote: 'Sin nota', pending: 'Por exportar', copied: 'Copias' };
 
 export async function viewHome(h, params) {
@@ -458,6 +523,7 @@ export async function viewHome(h, params) {
         <select id="f-d" aria-label="Filtrar por departamento"><option value="">Departamento</option>${opt(deptsSeen, filters.d)}</select>
       </div>
     </div>
+    <button type="button" class="btn sort-btn" id="sort-btn"><span class="muted small">Orden:</span> <span id="sort-sum"></span></button>
     <div id="list"></div>
     <div class="card">${h.storageHtml(info)}</div>
     <a class="fab off" href="#/nuevo" aria-label="Nuevo activo">+</a>`;
@@ -480,11 +546,22 @@ export async function viewHome(h, params) {
       default: return true;
     }
   };
+  let sortLevels = await db.getSetting('list_sort', null);
+  if (!Array.isArray(sortLevels) || !sortLevels.length) sortLevels = DEFAULT_SORT;
+  const paintSort = () => { h.$app.querySelector('#sort-sum').textContent = sortSummary(sortLevels); };
+  paintSort();
+  h.$app.querySelector('#sort-btn').onclick = async () => {
+    const r = await sortDialog(h, sortLevels);
+    if (!r) return;
+    sortLevels = r; filters.limit = 50;
+    drawList(); paintSort();
+    try { await db.setSetting('list_sort', r); } catch (_) { /* ignore */ }
+  };
   const drawList = () => {
     urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
     const q = normSearch(filters.q).trim();
-    const rows = saved.filter((x) => quickPass(x) && (!filters.b || x.building_code === filters.b) && (!filters.f || x.floor === filters.f) && (!filters.d || x.department === filters.d)
-      && (!q || normSearch([x.display_id, x.notes, x.building_code, x.building_name, x.department, x.floor, '#' + x.seq, x.typing_input_order ? 'TIO ' + x.typing_input_order : ''].join(' ')).includes(q)));
+    const rows = sortAssets(saved.filter((x) => quickPass(x) && (!filters.b || x.building_code === filters.b) && (!filters.f || x.floor === filters.f) && (!filters.d || x.department === filters.d)
+      && (!q || normSearch([x.display_id, x.notes, x.building_code, x.building_name, x.department, x.floor, '#' + x.seq, x.typing_input_order ? 'TIO ' + x.typing_input_order : ''].join(' ')).includes(q))), sortLevels);
     if (!rows.length) { $list.innerHTML = `<div class="card empty-state"><span class="big-emoji">${saved.length ? '🔍' : '📋'}</span><strong>${saved.length ? 'Ningún activo coincide' : 'Aún no hay activos'}</strong><p class="muted">${saved.length ? 'Prueba con otros filtros o borra la búsqueda.' : 'Toca “+ Nuevo activo” para registrar el primero.'}</p></div>`; return; }
     const page = rows.slice(0, filters.limit);
     $list.innerHTML = `<p class="muted small list-count">${rows.length} activo${rows.length === 1 ? '' : 's'}</p><ul class="assets">${page.map((x) => {
