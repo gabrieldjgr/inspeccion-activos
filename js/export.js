@@ -324,6 +324,7 @@ export async function viewExport($app, h) {
       const items = [];
       if (r.noPhoto) items.push(`<li><a href="#/?f=nophoto">${r.noPhoto} activo${r.noPhoto === 1 ? '' : 's'} sin foto</a></li>`);
       if (r.noNote) items.push(`<li><a href="#/?f=nonote">${r.noNote} sin nota (ni texto ni voz)</a></li>`);
+      if (r.preNotInspected) items.push(`<li><a href="#/?f=toinspect">${r.preNotInspected} precargado${r.preNotInspected === 1 ? '' : 's'} sin marcar como inspeccionado${r.preNotInspected === 1 ? '' : 's'}</a></li>`);
       if (r.noPlate) items.push(`<li>${r.noPlate} con fotos pero ninguna marcada como <strong>placa</strong></li>`);
       if (r.bNoPhoto) items.push(`<li><a href="#/edificios">${r.bNoPhoto} edificio${r.bNoPhoto === 1 ? '' : 's'} sin foto</a></li>`);
       if (r.bNotInspected) items.push(`<li><a href="#/edificios">${r.bNotInspected} edificio${r.bNotInspected === 1 ? '' : 's'} sin marcar como inspeccionado${r.bNotInspected === 1 ? '' : 's'}</a></li>`);

@@ -3,6 +3,8 @@
 import * as db from './db.js';
 import { nowIso, mediaCounts, mediaIndex, countsOf } from './data.js';
 import { buildTemplate, parseBuildingsFile, planImport } from './bldg-import.js';
+import { parseAssetsFile, planAssetImport, displayIdForTio, buildAssetTemplate, SPECIAL_BUILDINGS } from './asset-import.js';
+import { importPreloadedAssets } from './data.js';
 import { projectSlug } from './projects.js';
 import { mountPhotos } from './photos.js';
 import { mountAudio } from './audio.js';
@@ -54,11 +56,16 @@ export async function viewBuildings(h) {
   const [rows, assets, media] = await Promise.all([db.getByProject('buildings', pid), db.getByProject('assets', pid), mediaIndex()]);
   rows.sort(byCode);
   const nAssets = new Map();
-  for (const a of assets) if (a.status === 'saved') { const k = a.building_id || db.normKey(a.building_code); nAssets.set(k, (nAssets.get(k) || 0) + 1); }
+  const nToInspect = new Map();
+  for (const a of assets) if (a.status === 'saved') {
+    const k = a.building_id || db.normKey(a.building_code);
+    nAssets.set(k, (nAssets.get(k) || 0) + 1);
+    if (a.preloaded && !a.inspected_at) nToInspect.set(k, (nToInspect.get(k) || 0) + 1);
+  }
   const info = rows.map((b) => {
     const c = countsOf(media, b.id);
     const filled = DATA_FIELDS.filter((f) => !f.office && isFilled(f, b.fields)).length;
-    return { b, c, st: buildingStatus(b, c), filled, assets: (nAssets.get(b.id) || 0) + (nAssets.get(b.code_key) || 0) };
+    return { b, c, st: buildingStatus(b, c), filled, assets: (nAssets.get(b.id) || 0) + (nAssets.get(b.code_key) || 0), toInspect: (nToInspect.get(b.id) || 0) + (nToInspect.get(b.code_key) || 0) };
   });
   const totals = { pending: 0, in_progress: 0, inspected: 0 };
   info.forEach((x) => totals[x.st]++);
@@ -79,10 +86,11 @@ export async function viewBuildings(h) {
       <button class="btn primary" id="b-add">+ Nuevo edificio</button>
       <button class="btn" id="b-import">⬆ Importar Excel</button>
     </div>
-    <details class="card bmore"><summary>Plantilla y exportación a Excel</summary>
-      <p class="muted small">Plantilla con las mismas columnas y listas del Excel de levantamiento. Llénala (o copia y pega desde el archivo fuente) e impórtala aquí. También se puede importar directamente el archivo fuente o un CSV.</p>
+    <details class="card bmore"><summary>Precarga: plantillas y exportación a Excel</summary>
+      <p class="muted small"><strong>Importar Excel</strong> acepta edificios, activos o ambos en el mismo archivo: las plantillas de la app o directamente el costing template (hojas de edificios y <strong>M&amp;E</strong>; la hoja Mobile no se carga). Los activos importados quedan <strong>por inspeccionar</strong>.</p>
       <div class="row">
-        <button class="btn" id="b-tpl">⬇ Plantilla vacía</button>
+        <button class="btn" id="b-tpl">⬇ Plantilla de edificios</button>
+        <button class="btn" id="b-atpl">⬇ Plantilla de activos</button>
         <button class="btn" id="b-xls"${rows.length ? '' : ' disabled'}>⬇ Edificios a Excel</button>
       </div>
     </details>
@@ -100,7 +108,7 @@ export async function viewBuildings(h) {
       <span class="bdot" aria-hidden="true"></span>
       <span class="binfo"><span class="bline"><strong>${h.esc(x.b.code)}</strong><span class="bst">${STATUS_LABEL[x.st]}</span></span>
       <span class="bname">${h.esc(x.b.name)}</span>
-      <span class="chips"><span class="chip${x.c.photo ? '' : ' warn'}">📷 ${x.c.photo}</span><span class="chip">🎙 ${x.c.audio}</span><span class="chip">📦 ${x.assets} activos</span><span class="chip">📝 ${x.filled}/${totalFields}</span>${x.b.source === 'field' ? '<span class="chip">creado en campo</span>' : ''}</span></span></a></li>`).join('')}</ul>`
+      <span class="chips"><span class="chip${x.c.photo ? '' : ' warn'}">📷 ${x.c.photo}</span><span class="chip">🎙 ${x.c.audio}</span><span class="chip">📦 ${x.assets} activos</span>${x.toInspect ? `<span class="chip pending">${x.toInspect} por inspeccionar</span>` : ''}<span class="chip">📝 ${x.filled}/${totalFields}</span>${x.b.source === 'field' ? '<span class="chip">creado en campo</span>' : ''}</span></span></a></li>`).join('')}</ul>`
       : '<div class="card empty-state"><strong>Ningún edificio coincide</strong></div>';
   };
   h.$app.querySelectorAll('.bstat').forEach((b) => (b.onclick = () => { view.status = view.status === b.dataset.st ? 'all' : b.dataset.st; viewBuildings(h); }));
@@ -120,6 +128,9 @@ export async function viewBuildings(h) {
       const bytes = buildTemplate({ units: h.state.project.units, custom: await custom(), projectName: h.state.project.name });
       h.download(`plantilla_edificios_${projectSlug(h.state.project)}.xlsx`, new Blob([bytes], { type: XLSX_TYPE }));
     } catch (e) { h.reportError(e); }
+  };
+  $('#b-atpl').onclick = () => {
+    try { h.download(`plantilla_activos_${projectSlug(h.state.project)}.xlsx`, new Blob([buildAssetTemplate()], { type: XLSX_TYPE })); } catch (e) { h.reportError(e); }
   };
   $('#b-xls').onclick = async () => {
     try {
@@ -145,49 +156,93 @@ async function importFile(h, file) {
   if (!file) return;
   const pid = h.state.project.id;
   const units = h.state.project.units || 'imperial';
-  let parsed;
+  let parsed; let assetsParsed;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    parsed = parseBuildingsFile(bytes, file.name, { projectUnits: units, custom: await db.getByProject('lists', pid) });
+    // One file can hold buildings, assets (M&E) or both: a costing template, or the app's own templates.
+    assetsParsed = parseAssetsFile(bytes, file.name);
+    const skip = assetsParsed.sheet ? [assetsParsed.sheet, ...assetsParsed.ignoredSheets] : [];
+    parsed = /\.xlsx$/i.test(file.name) || (bytes[0] === 0x50 && bytes[1] === 0x4b) || !assetsParsed.sheet
+      ? parseBuildingsFile(bytes, file.name, { projectUnits: units, custom: await db.getByProject('lists', pid), excludeSheets: skip })
+      : { rows: [], errors: [], warnings: [], outOfList: [], ignored: [], units };
   } catch (e) { h.reportError(e); return; }
-  if (!parsed.rows.length) {
-    await h.ask('No se pudo importar', `<ul>${parsed.errors.map((e) => `<li>${e.line ? `Fila ${e.line}: ` : ''}${h.esc(e.msg)}</li>`).join('')}</ul>`, [{ label: 'Cerrar', value: null, cls: 'primary' }]);
+  const hasB = parsed.rows.length > 0; const hasA = assetsParsed.rows.length > 0;
+  if (!hasB && !hasA) {
+    const errs = [...(assetsParsed.sheet ? assetsParsed.errors : []), ...parsed.errors];
+    await h.ask('No se pudo importar', `<ul>${errs.map((e) => `<li>${e.line ? `Fila ${e.line}: ` : ''}${h.esc(e.msg)}</li>`).join('')}</ul>`, [{ label: 'Cerrar', value: null, cls: 'primary' }]);
     return;
   }
-  const existing = await db.getByProject('buildings', pid);
-  let mode = 'fill';
+  const [existing, existingAssets] = await Promise.all([db.getByProject('buildings', pid), db.getByProject('assets', pid)]);
+  let mode = 'fill'; let aMode = 'new';
   const d = h.$dlg;
+  const list = (title, items, cls = '') => (items.length ? `<h3 class="imp-h ${cls}">${title}</h3><ul class="imp-list">${items.slice(0, 60).map((e) => `<li>${e.line ? `<strong>Fila ${e.line}</strong>: ` : ''}${h.esc(e.msg)}</li>`).join('')}${items.length > 60 ? `<li>… y ${items.length - 60} más</li>` : ''}</ul>` : '');
   const draw = () => {
-    const plan = planImport(parsed, existing, mode);
-    const unitNote = parsed.units !== units
+    const plan = hasB ? planImport(parsed, existing, mode) : { create: [], update: [], unchanged: [], conflicts: [] };
+    const willExist = [...existing, ...plan.create.map((r) => ({ code: r.code, code_key: db.normKey(r.code) }))];
+    const aPlan = hasA ? planAssetImport(assetsParsed, existingAssets, willExist, aMode) : { create: [], update: [], unchanged: [], newBuildings: [] };
+    const unitNote = hasB && parsed.units !== units
       ? `<p class="warn-box">El archivo está en <strong>${parsed.units === 'metric' ? 'metros' : 'pies'}</strong> y el proyecto en <strong>${units === 'metric' ? 'metros' : 'pies'}</strong>. Las medidas se guardan con la unidad del archivo y la app las convierte.</p>` : '';
-    d.innerHTML = `<h2 style="margin-top:0">Importar edificios</h2>
+    const total = plan.create.length + plan.update.length + aPlan.create.length + aPlan.update.length;
+    d.innerHTML = `<h2 style="margin-top:0">Importar ${hasB && hasA ? 'edificios y activos' : hasA ? 'activos' : 'edificios'}</h2>
       <div class="scroll tall">
-        <p class="muted small">${h.esc(file.name)}${parsed.sheet ? ` · hoja “${h.esc(parsed.sheet)}”` : ''} · unidades: ${parsed.units === 'metric' ? 'métricas' : 'imperiales'}${parsed.unitsFromFile ? ' (según los encabezados)' : ' (del proyecto)'}</p>
+        <p class="muted small">${h.esc(file.name)}</p>
+        ${hasB ? `<h3 class="imp-sec">🏢 Edificios <span class="muted small">hoja “${h.esc(parsed.sheet || '')}” · ${parsed.units === 'metric' ? 'métricas' : 'imperiales'}</span></h3>
         ${unitNote}
         <div class="imp-stats"><div><b>${plan.create.length}</b><span>nuevos</span></div><div><b>${plan.update.length}</b><span>se actualizan</span></div><div><b>${plan.unchanged.length}</b><span>sin cambios</span></div><div class="${parsed.errors.length ? 'bad' : ''}"><b>${parsed.errors.length}</b><span>filas con error</span></div></div>
         ${existing.length ? `<fieldset class="imp-mode"><legend>Edificios que ya existen (mismo código)</legend>${Object.entries(MODES).map(([k, l]) => `<label class="radio"><input type="radio" name="imp-mode" value="${k}"${mode === k ? ' checked' : ''}> ${l}</label>`).join('')}</fieldset>` : ''}
         ${mode === 'fill' && plan.conflicts.length ? `<p class="muted small">${plan.conflicts.length} campo(s) ya tenían otro valor en la app y se conservan.</p>` : ''}
-        ${parsed.errors.length ? `<h3 class="imp-h bad">Filas que no se importan</h3><ul class="imp-list">${parsed.errors.map((e) => `<li><strong>Fila ${e.line}</strong>: ${h.esc(e.msg)}</li>`).join('')}</ul>` : ''}
+        ${list('Filas que no se importan', parsed.errors, 'bad')}
         ${parsed.outOfList.length ? `<h3 class="imp-h">Valores fuera de lista</h3><ul class="imp-list">${parsed.outOfList.map((o) => `<li><strong>${h.esc(o.label)} (${o.col})</strong>: “${h.esc(o.value)}” — filas ${lineList(o.lines)}</li>`).join('')}</ul>
           <label class="switch"><input type="checkbox" id="imp-addlists" checked> Agregarlos a las listas del proyecto</label>` : ''}
-        ${parsed.warnings.length ? `<h3 class="imp-h">Avisos (${parsed.warnings.length})</h3><ul class="imp-list">${parsed.warnings.slice(0, 60).map((e) => `<li>${e.line ? `<strong>Fila ${e.line}</strong>: ` : ''}${h.esc(e.msg)}</li>`).join('')}${parsed.warnings.length > 60 ? `<li>… y ${parsed.warnings.length - 60} más</li>` : ''}</ul>` : ''}
-        ${parsed.ignored.length ? `<p class="muted small">Columnas no reconocidas (se ignoran): ${parsed.ignored.map(h.esc).join(' · ')}</p>` : ''}
+        ${list(`Avisos (${parsed.warnings.length})`, parsed.warnings)}
+        ${parsed.ignored.length ? `<p class="muted small">Columnas no reconocidas (se ignoran): ${parsed.ignored.map(h.esc).join(' · ')}</p>` : ''}` : ''}
+        ${hasA ? `<h3 class="imp-sec">📦 Activos precargados <span class="muted small">hoja “${h.esc(assetsParsed.sheet)}”</span></h3>
+        ${assetsParsed.ignoredSheets.length ? `<p class="muted small">Hojas no importadas: ${assetsParsed.ignoredSheets.map(h.esc).join(', ')} (solo se carga M&amp;E).</p>` : ''}
+        <div class="imp-stats"><div><b>${aPlan.create.length}</b><span>nuevos</span></div><div><b>${aPlan.update.length}</b><span>se actualizan</span></div><div><b>${aPlan.unchanged.length}</b><span>ya estaban</span></div><div class="${assetsParsed.errors.length ? 'bad' : ''}"><b>${assetsParsed.errors.length}</b><span>filas con error</span></div></div>
+        <p class="muted small">Cada activo queda <strong>por inspeccionar</strong> con su ID (p. ej. B1-P004), su <strong>TIO</strong> para cruzar con el Excel y una nota con todos los datos de la fila. Puedes agregar más activos en sitio como siempre.</p>
+        ${aPlan.newBuildings.length ? `<p class="warn-box">Se crearán ${aPlan.newBuildings.length} edificio(s) que no están en la lista: ${aPlan.newBuildings.map(h.esc).join(', ')}.</p>` : ''}
+        ${existingAssets.some((x) => x.typing_input_order) ? `<fieldset class="imp-mode"><legend>Activos que ya existen (mismo TIO)</legend>
+          <label class="radio"><input type="radio" name="imp-amode" value="new"${aMode === 'new' ? ' checked' : ''}> Solo agregar los nuevos (recomendado)</label>
+          <label class="radio"><input type="radio" name="imp-amode" value="update"${aMode === 'update' ? ' checked' : ''}> Actualizar nota y ubicación de los que aún no se inspeccionan</label></fieldset>` : ''}
+        ${list('Filas que no se importan', assetsParsed.errors, 'bad')}
+        ${list(`Avisos (${assetsParsed.warnings.length})`, assetsParsed.warnings)}` : ''}
       </div>
-      <div class="actions"><button class="btn primary" id="imp-go"${plan.create.length + plan.update.length ? '' : ' disabled'}>Importar ${plan.create.length + plan.update.length} edificio(s)</button><button class="btn" id="imp-cancel">Cancelar</button></div>`;
+      <div class="actions"><button class="btn primary" id="imp-go"${total ? '' : ' disabled'}>Importar ${[plan.create.length + plan.update.length ? `${plan.create.length + plan.update.length} edificio(s)` : '', aPlan.create.length + aPlan.update.length ? `${aPlan.create.length + aPlan.update.length} activo(s)` : ''].filter(Boolean).join(' y ') || 'nada'}</button><button class="btn" id="imp-cancel">Cancelar</button></div>`;
     d.querySelectorAll('input[name=imp-mode]').forEach((r) => (r.onchange = () => { mode = r.value; draw(); }));
+    d.querySelectorAll('input[name=imp-amode]').forEach((r) => (r.onchange = () => { aMode = r.value; draw(); }));
     d.querySelector('#imp-cancel').onclick = () => d.close();
     d.querySelector('#imp-go').onclick = async () => {
       const addLists = !!d.querySelector('#imp-addlists')?.checked;
       d.querySelector('#imp-go').disabled = true;
+      d.querySelector('#imp-go').textContent = 'Importando…';
       try {
         const now = nowIso();
-        const creates = plan.create.map((r) => ({ id: crypto.randomUUID(), project_id: pid, code: r.code, code_key: db.normKey(r.code), name: r.name || r.code, fields: r.fields, source: 'import', created_at: now, updated_at: now }));
-        const updates = plan.update.map((u) => ({ ...u.cur, name: u.name || u.cur.name, fields: u.fields, updated_at: now }));
+        const creates = plan.create.map((r) => ({ id: crypto.randomUUID(), project_id: pid, code: r.code, code_key: db.normKey(r.code), name: r.name || r.code, fields: r.fields, notes: r.notes || '', source: 'import', created_at: now, updated_at: now }));
+        const updates = plan.update.map((u) => ({ ...u.cur, name: u.name || u.cur.name, fields: u.fields, notes: u.notes ?? u.cur.notes, updated_at: now }));
+        // Buildings referenced by assets but missing from the list (YARD, THROUGHOUT, SIN-EDIF…).
+        const extra = aPlan.newBuildings.map((code) => ({ id: crypto.randomUUID(), project_id: pid, code, code_key: db.normKey(code), name: SPECIAL_BUILDINGS[code] || code, fields: {}, notes: '', source: 'import', created_at: now, updated_at: now }));
         const lists = addLists ? parsed.outOfList.map((o) => ({ id: listId(pid, o.scope, o.value), project_id: pid, field: o.scope, value: o.value, created_at: now })) : [];
-        await db.tx(['buildings', 'lists'], 'readwrite', (st) => { for (const b of [...creates, ...updates]) st.buildings.put(b); for (const l of lists) st.lists.put(l); });
+        const deps = [...new Set([...aPlan.create, ...aPlan.update.map((u) => u.row)].map((r) => r.department).filter(Boolean))];
+        await db.tx(['buildings', 'lists', 'departments'], 'readwrite', (st) => {
+          for (const b of [...creates, ...updates, ...extra]) st.buildings.put(b);
+          for (const l of lists) st.lists.put(l);
+          for (const name of deps) { const key = db.normKey(name); st.departments.put({ id: db.departmentId(pid, key), project_id: pid, key, name }); }
+        });
+        let aRes = { created: 0, updated: 0 };
+        if (aPlan.create.length || aPlan.update.length) {
+          const byCode = new Map((await db.getByProject('buildings', pid)).map((b) => [b.code_key, b]));
+          const bOf = (code) => byCode.get(db.normKey(code));
+          aRes = await importPreloadedAssets(pid, {
+            creates: aPlan.create.map((row) => ({ row, building: bOf(row.building) })),
+            updates: aPlan.update.map((u) => ({ cur: u.cur, row: u.row, building: bOf(u.row.building) }))
+          }, { deviceId: h.state.deviceId, displayIdFor: displayIdForTio });
+        }
         d.close();
-        h.showBanner('imp', 'info', `Importación lista: ${creates.length} nuevos, ${updates.length} actualizados${lists.length ? `, ${lists.length} valor(es) agregados a las listas` : ''} ✓`, [{ label: 'OK', onClick: () => h.hideBanner('imp') }]);
+        const parts = [];
+        if (creates.length + updates.length + extra.length) parts.push(`edificios: ${creates.length + extra.length} nuevos, ${updates.length} actualizados`);
+        if (aRes.created + aRes.updated) parts.push(`activos: ${aRes.created} nuevos, ${aRes.updated} actualizados`);
+        if (lists.length) parts.push(`${lists.length} valor(es) agregados a las listas`);
+        h.showBanner('imp', 'info', `Importación lista — ${parts.join(' · ')} ✓`, [{ label: 'OK', onClick: () => h.hideBanner('imp') }]);
         await viewBuildings(h);
       } catch (e) { d.close(); h.reportError(e); }
     };
@@ -334,7 +389,7 @@ export async function viewBuildingForm(h, id) {
   let tName = null;
   $('#bf-name').addEventListener('input', (e) => { clearTimeout(tName); tName = setTimeout(() => { const n = db.cleanText(e.target.value); if (n) { b.name = n; $('#bh-name').textContent = n; persist(); } }, 400); });
   let tNotes = null;
-  $('#bf-notes').addEventListener('input', (e) => { clearTimeout(tNotes); tNotes = setTimeout(() => { b.notes = e.target.value; persist(false); }, 400); });
+  $('#bf-notes').addEventListener('input', (e) => { clearTimeout(tNotes); tNotes = setTimeout(() => { b.notes = e.target.value; persist(true); }, 400); });
 
   // Debounced field writes; pending ones run immediately when the view is left or hidden.
   const debounce = new Map(); // key -> {t, fn}
@@ -433,7 +488,7 @@ export async function viewBuildingForm(h, id) {
   function flushAll() {
     clearTimeout(tName); clearTimeout(tNotes);
     const n = db.cleanText($('#bf-name')?.value || ''); if (n && n !== b.name) { b.name = n; persist(); }
-    const notes = $('#bf-notes')?.value; if (notes != null && notes !== (b.notes || '')) { b.notes = notes; persist(false); }
+    const notes = $('#bf-notes')?.value; if (notes != null && notes !== (b.notes || '')) { b.notes = notes; persist(true); }
     for (const [k, d] of [...debounce]) { clearTimeout(d.t); debounce.delete(k); d.fn(); }
   }
   document.addEventListener('visibilitychange', onHide);

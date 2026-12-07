@@ -13,7 +13,7 @@ import { projectSlug } from './projects.js';
 import { FIELDS, DATA_FIELDS, headerFor, measureIn, buildingStatus, projectUnit } from './bldg-schema.js';
 import { createZipWriter, fileStamp, partitionBySize, extOf, readBlobBytes, sha256Hex } from './ziputil.js';
 
-export const EXPORT_SCHEMA_VERSION = 2;
+export const EXPORT_SCHEMA_VERSION = 3; // 3: preloaded assets (typing_input_order, preloaded, inspected_at, prelist)
 const RECORD_OVERHEAD = 6144; // bytes of json/txt per record for part planning
 
 // ---------------------------------------------------------------- pure helpers (Node-testable)
@@ -39,6 +39,7 @@ export function assetWarnings(a, photos, audios) {
   if (!String(a.notes || '').trim() && !audios.length) w.push('sin_nota');
   if (photos.length && !photos.some((p) => p.tag === 'placa')) w.push('sin_placa');
   if (a.copied_from && !photos.some((p) => !p.copied)) w.push('copia_sin_fotos_propias');
+  if (a.preloaded && !a.inspected_at) w.push('no_inspeccionado');
   return w;
 }
 
@@ -117,7 +118,7 @@ async function markExported(store, entries, exportedAt) {
 export async function reviewExport(project, scope) {
   const [all, buildings, media] = await Promise.all([getSavedAssets(project.id), db.getByProject('buildings', project.id), mediaIndex()]);
   const assets = filterAssets(all, scope);
-  const out = { assets: assets.length, buildings: 0, noPhoto: 0, noNote: 0, noPlate: 0, bNoPhoto: 0, bNotInspected: 0 };
+  const out = { assets: assets.length, buildings: 0, noPhoto: 0, noNote: 0, noPlate: 0, bNoPhoto: 0, bNotInspected: 0, preNotInspected: assets.filter((a) => a.preloaded && !a.inspected_at).length };
   for (const a of assets) {
     const c = countsOf(media, a.id);
     if (!c.photo) out.noPhoto++;
@@ -175,8 +176,14 @@ Un valuador (MRICS) recorrió una planta industrial y capturó **evidencia en br
 ## Activos copiados
 - \`copied_from\` = ID del activo original. El valuador indicó que es un equipo **similar** (otro edificio/departamento). Usa el original como referencia, pero los datos propios (serie, placa, estado) deben salir solo de la evidencia del activo copiado. \`copia_sin_fotos_propias\` en \`warnings\` = no hay fotos propias.
 
+## Activos precargados (lista previa)
+- \`preloaded: true\`: el activo vino de una lista previa (p. ej. la hoja M&E del costing template) y el valuador lo verificó en sitio si \`inspected_at\` tiene fecha. \`no_inspeccionado\` en \`warnings\` = no se verificó: trátalo como dato de gabinete, no confirmado.
+- \`typing_input_order\` (TIO): número de la fila en la lista original. **Úsalo para cruzar** el resultado con la columna *Typing Input Order* del Excel de costeo.
+- \`prelist\`: los campos originales de la fila (make, model, serial, year, size, condition, field_notes, …). La nota (\`notes\`) empieza con esos mismos datos concatenados (línea \`[PRECARGA · TIO n]\`) y luego lo que el valuador agregó en sitio. Si las fotos o la voz contradicen la lista, **prevalece la evidencia de campo**.
+- Los activos sin \`preloaded\` se registraron directamente en campo (no estaban en la lista).
+
 ## Avisos por registro (\`warnings\`)
-\`sin_foto\`, \`sin_nota\` (ni texto ni voz), \`sin_placa\` (hay fotos pero ninguna marcada como placa: búscala entre las no clasificadas), \`copia_sin_fotos_propias\`. Repórtalos al valuador si impiden completar el inventario.
+\`sin_foto\`, \`sin_nota\` (ni texto ni voz), \`sin_placa\` (hay fotos pero ninguna marcada como placa: búscala entre las no clasificadas), \`copia_sin_fotos_propias\`, \`no_inspeccionado\` (precargado sin verificar). Repórtalos al valuador si impiden completar el inventario.
 
 ## Edificios
 - \`fields\`: columnas del Excel en unidades del proyecto (**${area}** para áreas, **${len}** para longitudes); \`fire_protection_pct\` como fracción (1 = 100 %). Vacío = no capturado (\`null\`), no "cero".
@@ -297,6 +304,8 @@ export async function exportForAI(h, opts) {
         copied_from: a.copied_from ? a.copied_from.display_id || a.copied_from.id : null,
         previous_display_ids: a.previous_display_ids || [], moved_from_building_code: a.moved_from_building_code || null,
         warnings: it.warnings,
+        preloaded: !!a.preloaded, typing_input_order: a.typing_input_order ?? null, inspected_at: a.preloaded ? a.inspected_at || null : a.created_at,
+        prelist: a.prelist || null,
         photos: it.photos.map((p, i) => ({ path: fileEntry(it, 'photo', p, it.names.photoNames[i], 'asset', a.id, it.label), tag: p.tag || null, copied: !!p.copied, source: p.source || 'camera', width: p.width ?? null, height: p.height ?? null, captured_at: p.captured_at ?? null })),
         audios: it.audios.map((x, i) => ({ path: fileEntry(it, 'audio', x, it.names.audioNames[i], 'asset', a.id, it.label), copied: !!x.copied, mime_type: x.mime_type ?? null, duration_s: x.duration_s ?? null, recorded_at: x.recorded_at ?? null }))
       };
@@ -314,8 +323,8 @@ export async function exportForAI(h, opts) {
   };
   const indexJson = JSON.stringify(index, null, 2);
   const assetsCsv = csv([
-    ['display_id', 'id', 'building_code', 'building_name', 'floor', 'department', 'notes', 'n_photos', 'n_audios', 'photo_tags', 'warnings', 'copied_from', 'previous_display_ids', 'created_at', 'updated_at', 'inspector', 'gps_lat', 'gps_lon', 'gps_accuracy_m', 'folder', 'part'],
-    ...indexAssets.map((d) => [d.display_id, d.id, d.building_code, d.building_name, d.floor, d.department, d.notes, d.photos.length, d.audios.length, d.photos.map((p) => p.tag).filter(Boolean).join(' '), d.warnings.join(' '), d.copied_from, d.previous_display_ids.join(' '), d.created_at, d.updated_at, d.inspector, d.gps?.lat, d.gps?.lon, d.gps?.accuracy_m, d.folder, d.part])
+    ['display_id', 'typing_input_order', 'preloaded', 'inspected', 'id', 'building_code', 'building_name', 'floor', 'department', 'notes', 'n_photos', 'n_audios', 'photo_tags', 'warnings', 'copied_from', 'previous_display_ids', 'created_at', 'updated_at', 'inspector', 'gps_lat', 'gps_lon', 'gps_accuracy_m', 'folder', 'part'],
+    ...indexAssets.map((d) => [d.display_id, d.typing_input_order, d.preloaded ? 1 : 0, d.preloaded ? (d.inspected_at ? 1 : 0) : 1, d.id, d.building_code, d.building_name, d.floor, d.department, d.notes, d.photos.length, d.audios.length, d.photos.map((p) => p.tag).filter(Boolean).join(' '), d.warnings.join(' '), d.copied_from, d.previous_display_ids.join(' '), d.created_at, d.updated_at, d.inspector, d.gps?.lat, d.gps?.lon, d.gps?.accuracy_m, d.folder, d.part])
   ]);
   const bRows = buildings.map((b) => { const c = countsOf(media, b.id); return { b, c }; });
   const buildingsCsv = csv([

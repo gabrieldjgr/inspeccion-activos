@@ -79,7 +79,7 @@ export function buildTemplate({ units = 'imperial', custom = [], buildings = [],
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const UNIT_WORDS = /square\s*feet|square\s*meters|square\s*metres|sq\.?\s*ft|feet|meters|metres|\bft2?\b|\bm2\b|ft²|m²/g;
 export const headerKey = (h) => norm(h).replace(UNIT_WORDS, '').replace(/[^a-z0-9%]/g, '');
-const ALIASES = { code: ['aibldg', 'bldg', 'bldgno', 'codigo', 'code', 'edificio'], name: ['buildingname', 'bldgname', 'nombre', 'name'], fire_protection_pct: ['%', 'firepct', 'fireprotection%'] };
+const ALIASES = { code: ['aibldg', 'bldg', 'bldgno', 'codigo', 'code', 'edificio'], name: ['buildingname', 'bldgname', 'nombre', 'name'], fire_protection_pct: ['%', 'firepct', 'fireprotection%'], notes: ['notes', 'notas', 'appnote', 'notageneral', 'notasgenerales'] };
 const HEADER_MAP = (() => {
   const m = new Map();
   for (const f of FIELDS) m.set(headerKey(f.header + (f.suffix ? ' ' + f.suffix : '')), f.key);
@@ -125,7 +125,8 @@ const toNumber = (c) => {
 
 // Parse a file (xlsx bytes or csv bytes) into { units, rows:[{line, fields:{}, code, name}], errors, warnings, ignored, outOfList }
 // opts: { projectUnits, custom:[{field,value}] }
-export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial', custom = [] } = {}) {
+// excludeSheets: sheet names never read as buildings (e.g. the M&E / Mobile asset sheets of a costing template).
+export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial', custom = [], excludeSheets = [] } = {}) {
   const out = { units: null, unitsFromFile: false, sheet: null, rows: [], errors: [], warnings: [], ignored: [], outOfList: [] };
   let matrix;
   const isXlsx = /\.xlsx$/i.test(fileName) || (bytes[0] === 0x50 && bytes[1] === 0x4b);
@@ -133,7 +134,8 @@ export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial',
   if (isXlsx) {
     let wb;
     try { wb = readXlsx(bytes); } catch (e) { out.errors.push({ line: 0, msg: e.message }); return out; }
-    const sheet = wb.sheets.find((s) => !s.hidden && findHeader(s.rows)) || wb.sheets.find((s) => findHeader(s.rows));
+    const usable = wb.sheets.filter((s) => !excludeSheets.includes(s.name));
+    const sheet = usable.find((s) => !s.hidden && findHeader(s.rows)) || usable.find((s) => findHeader(s.rows));
     if (!sheet) { out.errors.push({ line: 0, msg: 'No se encontró la columna "AI Bldg #" (código) en ninguna hoja. Usa la plantilla o el formato del Excel de levantamiento.' }); return out; }
     out.sheet = sheet.name;
     matrix = sheet.rows;
@@ -155,6 +157,8 @@ export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial',
   const customOf = (scope) => custom.filter((c) => c.field === scope).map((c) => c.value);
   const oolMap = new Map();
   const seenCodes = new Map();
+  const noValue = new Map(); // column -> rows with a formula and no cached value (one summary warning per column)
+  let placeholders = 0;
   for (let r = head.r + 1; r < matrix.length; r++) {
     const row = matrix[r] || [];
     const line = r + 1;
@@ -170,7 +174,7 @@ export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial',
     for (const f of FIELDS) {
       if (f.key === 'code' || f.key === 'name' || colOf[f.key] == null) continue;
       const c = cell(f.key);
-      if (c && typeof c === 'object' && c.formulaNoValue) { out.warnings.push({ line, msg: `${f.header.replace(/\s+/g, ' ')} (${f.col}): fórmula sin valor calculado; abre y guarda el archivo en Excel. Celda omitida.` }); continue; }
+      if (c && typeof c === 'object' && c.formulaNoValue) { const k = `${f.header.replace(/\s+/g, ' ')}${f.suffix ? ' ' + f.suffix : ''} (${f.col})`; if (!noValue.has(k)) noValue.set(k, []); noValue.get(k).push(line); continue; }
       if (c && typeof c === 'object' && c.error) { out.warnings.push({ line, msg: `${f.label} (${f.col}): la celda tiene un error de Excel (${c.error}). Celda omitida.` }); continue; }
       const raw = c && typeof c === 'object' ? c.v : c;
       if (raw == null || String(raw).trim() === '') continue;
@@ -213,9 +217,14 @@ export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial',
         fields[f.key] = String(raw).replace(/\r\n/g, '\n').trim();
       }
     }
-    out.rows.push({ line, code, name: txt('name'), fields });
+    // Template placeholder rows (a code like B150 and nothing else) are skipped silently.
+    if (!txt('name') && !Object.keys(fields).length && !(colOf.notes != null && txt('notes'))) { seenCodes.delete(ck); placeholders++; continue; }
+    out.rows.push({ line, code, name: txt('name'), fields, notes: colOf.notes != null ? String((cell('notes') && typeof cell('notes') === 'object' ? cell('notes').v : cell('notes')) ?? '').trim() : '' });
   }
   out.outOfList = [...oolMap.values()];
+  const listed = (ls) => (ls.length > 6 ? `${ls.slice(0, 6).join(', ')} y ${ls.length - 6} más` : ls.join(', '));
+  for (const [k, ls] of noValue) out.warnings.push({ line: 0, msg: `${k}: ${ls.length} celda(s) con fórmula sin valor calculado (filas ${listed(ls)}); se omiten. Si necesitas esos valores, abre y guarda el archivo en Excel antes de importar.` });
+  if (placeholders) out.warnings.push({ line: 0, msg: `${placeholders} fila(s) solo con código y sin datos (renglones vacíos de la plantilla): no se importan.` });
   if (!out.rows.length && !out.errors.length) out.errors.push({ line: 0, msg: 'El archivo no tiene filas de edificios debajo de los encabezados.' });
   return out;
 }
@@ -237,7 +246,8 @@ export function planImport(parsed, existing, mode = 'fill') {
       if (JSON.stringify(fields[k]) !== JSON.stringify(v)) { fields[k] = v; changed++; }
     }
     const name = r.name && (mode === 'overwrite' || !cur.name) ? r.name : cur.name;
-    if (changed || name !== cur.name) plan.update.push({ cur, fields, name }); else plan.unchanged.push(r);
+    const notes = r.notes && (mode === 'overwrite' || !String(cur.notes || '').trim()) ? r.notes : cur.notes;
+    if (changed || name !== cur.name || (notes || '') !== (cur.notes || '')) plan.update.push({ cur, fields, name, notes }); else plan.unchanged.push(r);
   }
   return plan;
 }

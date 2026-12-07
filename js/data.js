@@ -6,6 +6,7 @@ import { APP_VERSION } from './version.js';
 export const FLOORS = (() => {
   const l = ['BASEMENT 4', 'BASEMENT 3', 'BASEMENT 2', 'BASEMENT 1', '1', 'MEZZANINE 1', '2', 'MEZZANINE 2', '3', 'MEZZANINE 3', '4', 'MEZZANINE 4'];
   for (let i = 5; i <= 30; i++) l.push(String(i));
+  l.push('AZOTEA', 'EXTERIOR', 'TODA LA PLANTA'); // roof, yard / outside, plant-wide lots (precharged lists use them)
   return l;
 })();
 
@@ -31,6 +32,10 @@ Asset record (store 'assets', keyPath 'id'):
   id_building_key (normKey of the building the display_id was made for), previous_display_ids?:[],
   moved_from_building_code? (building changed after export: the display_id is kept),
   copied_from?:{id, display_id} (created with "Copiar"),
+  PRELOADED assets (v0.3.7, imported from an M&E list): source:'import', preloaded:true,
+  typing_input_order:'123' (TIO, cross-reference with the costing Excel), prelist:{original source fields},
+  inspected_at:null|iso (the valuer marks it in the field; field-captured assets are inspected by nature),
+  display_id '{BLDG}-P{TIO}' (e.g. B1-P004) until the building is changed before export,
   inspector, device_id, app_version, created_at, updated_at,
   building_id, building_code, building_name (code/name are a snapshot), floor, department, notes,
   gps:{lat,lon,accuracy_m}, exported_at:null|iso }
@@ -209,6 +214,45 @@ export async function assignMissingDisplayIds(project) {
       .sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)) || (x.seq ?? 0) - (y.seq ?? 0));
     for (const a of todo) { await assignDisplayId(st, a, project.valuer_code, all); st.assets.put(a); }
     return todo.length;
+  });
+}
+
+export const isPreloaded = (a) => !!a?.preloaded;
+export const isInspected = (a) => !a?.preloaded || !!a.inspected_at;
+
+// Store PRELOADED assets in one transaction (seq + display ids computed inside it). rows: parsed rows of
+// asset-import.js with building {id, code, name} resolved. updates: [{cur, row, building}]. Returns counts.
+export async function importPreloadedAssets(projectId, { creates = [], updates = [] }, { deviceId = null, displayIdFor } = {}) {
+  const now = nowIso();
+  return db.tx(['settings', 'assets'], 'readwrite', async (st) => {
+    const all = await db.wrap(st.assets.index('project_id').getAll(IDBKeyRange.only(projectId)));
+    const used = new Set(all.map((a) => a.display_id).filter(Boolean));
+    const cur = await db.wrap(st.settings.get('seq_counter'));
+    let seq = (cur && cur.value) || 0;
+    for (const { row, building } of creates) {
+      const display = displayIdFor(building.code, row.tio, used);
+      st.assets.put({
+        schema_version: 1, id: crypto.randomUUID(), project_id: projectId, status: 'saved', seq: ++seq,
+        display_id: display, id_building_key: db.normKey(building.code),
+        inspector: '', device_id: deviceId, app_version: APP_VERSION, created_at: now, updated_at: now,
+        building_id: building.id, building_code: building.code, building_name: building.name,
+        floor: row.floor, department: row.department, notes: row.note,
+        gps: { lat: null, lon: null, accuracy_m: null }, exported_at: null,
+        source: 'import', preloaded: true, typing_input_order: row.tio || null, prelist: row.prelist,
+        inspected_at: row.inspected ? now : null
+      });
+    }
+    for (const { cur: a, row, building } of updates) {
+      const moved = db.normKey(a.building_code) !== db.normKey(building.code);
+      st.assets.put({
+        ...a, building_id: building.id, building_code: building.code, building_name: building.name,
+        floor: row.floor, department: row.department, notes: row.note, prelist: row.prelist, updated_at: now,
+        ...(moved && !a.exported_at ? { display_id: displayIdFor(building.code, row.tio, used), id_building_key: db.normKey(building.code), previous_display_ids: [...(a.previous_display_ids || []), a.display_id] } : {}),
+        ...(row.inspected ? { inspected_at: a.inspected_at || now } : {})
+      });
+    }
+    st.settings.put({ key: 'seq_counter', value: seq });
+    return { created: creates.length, updated: updates.length };
   });
 }
 

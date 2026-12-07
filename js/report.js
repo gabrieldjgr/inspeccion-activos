@@ -31,9 +31,11 @@ export async function gatherReport(project) {
     const c = countsOf(media, a.id);
     let plate = false;
     if (c.photo) plate = (await getMedia(a.id, 'photo')).some((p) => p.tag === 'placa');
-    aRows.push({ id: assetLabel(a), building: a.building_code, floor: a.floor, department: a.department || '—', photos: c.photo, audios: c.audio, hasNote: !!String(a.notes || '').trim() || c.audio > 0, plate, pending: isPending(a), copied: !!a.copied_from, created: String(a.created_at || '').slice(0, 10) });
+    aRows.push({ pre: !!a.preloaded, preDone: !!(a.preloaded && a.inspected_at), id: assetLabel(a), building: a.building_code, floor: a.floor, department: a.department || '—', photos: c.photo, audios: c.audio, hasNote: !!String(a.notes || '').trim() || c.audio > 0, plate, pending: isPending(a), copied: !!a.copied_from, created: String(a.created_at || '').slice(0, 10) });
   }
   aRows.sort((x, y) => byCode(x.id, y.id));
+  const preMap = new Map();
+  for (const a of aRows) if (a.pre) { const m = preMap.get(a.building) || { total: 0, done: 0 }; m.total++; if (a.preDone) m.done++; preMap.set(a.building, m); }
   const deptMap = new Map();
   for (const a of aRows) { const k = a.department; deptMap.set(k, (deptMap.get(k) || 0) + 1); }
   const floorMap = new Map();
@@ -45,13 +47,15 @@ export async function gatherReport(project) {
     project: { name: project.name, client: project.client || '', site: project.site || '', units: project.units, valuer: project.valuer_code || '' },
     inspector, generatedAt: nowIso(), fieldTotal, drafts,
     buildings: bRows, assets: aRows, orphanCodes,
+    preByBuilding: [...preMap.entries()].sort((a, b) => byCode(a[0], b[0])),
     byDepartment: [...deptMap.entries()].sort((a, b) => b[1] - a[1] || byCode(a[0], b[0])),
     byFloor: [...floorMap.entries()].sort((a, b) => byCode(a[0], b[0])),
     perDay: [...perDay.entries()].sort((a, b) => byCode(b[0], a[0])).slice(0, 10),
     totals: {
       buildings: bRows.length, inspected: bRows.filter((b) => b.status === 'inspected').length, inProgress: bRows.filter((b) => b.status === 'in_progress').length, pending: bRows.filter((b) => b.status === 'pending').length,
-      assets: aRows.length, today: aRows.filter((a) => a.created === today).length, toExport: aRows.filter((a) => a.pending).length,
+      assets: aRows.length, today: aRows.filter((a) => !a.pre && a.created === today).length, toExport: aRows.filter((a) => a.pending).length,
       photos: aRows.reduce((s, a) => s + a.photos, 0) + bRows.reduce((s, b) => s + b.photos, 0), audios: aRows.reduce((s, a) => s + a.audios, 0) + bRows.reduce((s, b) => s + b.audios, 0),
+      pre: aRows.filter((a) => a.pre).length, preDone: aRows.filter((a) => a.preDone).length,
       noPhoto: aRows.filter((a) => !a.photos).length, noNote: aRows.filter((a) => !a.hasNote).length, noPlate: aRows.filter((a) => a.photos && !a.plate).length
     }
   };
@@ -90,7 +94,7 @@ export function renderReport(d) {
   };
   const bw = (W - 3 * 8) / 4;
   box(M, bw, 'EDIFICIOS INSPECCIONADOS', `${t.inspected} / ${t.buildings}`, `${pct} % · ${t.inProgress} en proceso · ${t.pending} pendientes`, '#166534');
-  box(M + (bw + 8), bw, 'ACTIVOS', t.assets, `${t.today} hoy · ${t.toExport} por exportar`);
+  box(M + (bw + 8), bw, 'ACTIVOS', t.assets, t.pre ? `Precarga: ${t.preDone}/${t.pre} inspeccionados · ${t.today} hoy` : `${t.today} hoy · ${t.toExport} por exportar`);
   box(M + 2 * (bw + 8), bw, 'EVIDENCIA', `${t.photos} fotos`, `${t.audios} notas de voz`);
   box(M + 3 * (bw + 8), bw, 'POR REVISAR', t.noPhoto + t.noNote, `${t.noPhoto} sin foto · ${t.noNote} sin nota · ${t.noPlate} sin placa`, t.noPhoto + t.noNote ? '#b45309' : '#166534');
   pdf.y += 78;
@@ -118,6 +122,11 @@ export function renderReport(d) {
   } else pdf.paragraph('Aún no hay edificios en el proyecto.', { size: 9, color: '#475569' });
   if (d.orphanCodes.length) pdf.paragraph(`Activos con edificio que no está en la lista: ${d.orphanCodes.join(', ')}.`, { size: 8.5, color: '#b45309' });
 
+  if (d.preByBuilding?.length) {
+    h2(`Precarga: ${t.preDone} de ${t.pre} activos inspeccionados`);
+    pdf.table([{ title: 'Edificio', width: W - 300 }, { title: 'Precargados', width: 100, align: 'right' }, { title: 'Inspeccionados', width: 100, align: 'right' }, { title: 'Pendientes', width: 100, align: 'right' }],
+      d.preByBuilding.map(([k, m]) => [{ text: k, bold: true }, String(m.total), { text: String(m.done), color: '#166534' }, { text: String(m.total - m.done), color: m.total - m.done ? '#b45309' : '#166534', bold: m.total - m.done > 0 }]));
+  }
   // ---- assets by department / building-floor
   h2('Activos por departamento');
   if (d.byDepartment.length) pdf.table([{ title: 'Departamento', width: W - 80 }, { title: 'Activos', width: 80, align: 'right' }], d.byDepartment.map(([k, n]) => [k, String(n)]));
