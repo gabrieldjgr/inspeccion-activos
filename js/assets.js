@@ -377,6 +377,8 @@ export async function viewAssetForm(h, id) {
 
 // ---------- home list ----------
 const filters = { pid: null, quick: 'all', b: '', f: '', d: '', q: '', limit: 50 };
+// Scroll position of the list when an asset was opened from it: restored when coming back (filters persist too).
+let listScroll = null; // { pid, y }
 
 // ---------- multi-level sort of the asset list (saved in settings 'list_sort') ----------
 export const SORT_KEYS = {
@@ -593,5 +595,12 @@ export async function viewHome(h, params) {
   const bind = (sel, key, ev = 'change') => h.$app.querySelector(sel).addEventListener(ev, (e) => { filters[key] = e.target.value; filters.limit = 50; drawList(); });
   bind('#f-b', 'b'); bind('#f-f', 'f'); bind('#f-d', 'd'); bind('#f-q', 'q', 'input');
   drawList();
+  // Back from an asset opened in this list: return to the same place (a just-saved asset is highlighted instead).
+  if (listScroll && listScroll.pid === pid && !h.$app.querySelector('.asset-item.hl')) {
+    const y = listScroll.y;
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  }
+  listScroll = null;
+  $list.addEventListener('click', (e) => { if (e.target.closest('.asset-item')) listScroll = { pid, y: window.scrollY }; });
   cleanup = () => { urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; io?.disconnect(); };
 }

@@ -2,7 +2,7 @@
 
 App web instalable para registrar activos en campo, 100 % offline después de la primera carga. Sitio estático (HTML + CSS + JS, sin build) pensado para GitHub Pages. La especificación completa está en `BRIEF_App_Inspeccion_Activos.md`.
 
-**Estado: v0.3.8 — orden configurable de la lista y activos precargados (M&E) además del plan v0.3 completo: F0 (proyectos), F1 (captura rápida), F2 (edificios), F3 (plantilla e importación), F4 (exportación para IA), F5 (reporte PDF) y F6 (pulido, temas y proyecto de prueba).** Sobre la base v0.2 (registro, fotos, audio, exportación ZIP, respaldo) se agregan proyectos, código de valuador, paquete de proyecto y la migración segura de los datos existentes. Verificado en Chromium de escritorio con pruebas automatizadas (migración v1→v2 con datos reales de v0.2.2, fallo simulado a mitad de la migración, aislamiento entre proyectos, paquetes y restauración de respaldos v1/v2). **Sin probar aún en dispositivo real:** cámara, micrófono, compartir y modo avión (ver pruebas manuales abajo).
+**Estado: v0.3.9 — la lista conserva su posición al volver de un activo; orden configurable de la lista y activos precargados (M&E) además del plan v0.3 completo: F0 (proyectos), F1 (captura rápida), F2 (edificios), F3 (plantilla e importación), F4 (exportación para IA), F5 (reporte PDF) y F6 (pulido, temas y proyecto de prueba).** Sobre la base v0.2 (registro, fotos, audio, exportación ZIP, respaldo) se agregan proyectos, código de valuador, paquete de proyecto y la migración segura de los datos existentes. Verificado en Chromium de escritorio con pruebas automatizadas (migración v1→v2 con datos reales de v0.2.2, fallo simulado a mitad de la migración, aislamiento entre proyectos, paquetes y restauración de respaldos v1/v2). **Sin probar aún en dispositivo real:** cámara, micrófono, compartir y modo avión (ver pruebas manuales abajo).
 
 ## Estructura
 
@@ -108,6 +108,8 @@ Se puede precargar la lista de maquinaria y equipo (M&E) y verificarla en planta
 - Importar edificios ahora acepta una columna **Notes**, ignora las filas de la plantilla que solo tienen código y resume en un aviso por columna las fórmulas sin valor calculado. Las notas o datos importados no cambian el estado del edificio (sigue *Pendiente* hasta capturar algo en campo).
 
 ## Orden de la lista de activos (v0.3.8)
+
+Al abrir un activo desde la lista y volver (botón atrás o *Listo*), la lista queda donde estaba, con los mismos filtros, búsqueda y páginas cargadas. Las demás pantallas abren arriba.
 
 En Inicio, el botón **Orden** (debajo de los filtros) permite ordenar por niveles: hasta 4, cada uno con sentido ↑/↓. Campos: Edificio, Piso, Departamento, ID del activo, TIO (precarga), Fecha de registro y Estado de inspección. Predeterminado: **Edificio ↑ · Piso ↓ · Departamento ↑**; *Restablecer* vuelve a él. El orden se guarda en el teléfono.
 - Edificios e IDs en orden natural (B2 antes que B10). Pisos según la lista de pisos (Azotea arriba de todo); **Exterior** y **Toda la planta** siempre al final del edificio; los valores vacíos siempre al final. Empates: por ID.
