@@ -81,6 +81,7 @@ async function renderOnce() {
   document.body.dataset.route = route;
   const navRoute = route === 'edificio' ? 'edificios' : route;
   document.querySelectorAll('.topnav a').forEach((a) => a.classList.toggle('active', a.dataset.route === navRoute));
+  window.scrollTo(0, 0); // every screen opens at the top; the asset list restores its own position
   try { await (routes[route] || routes[''])(new URLSearchParams(query)); } catch (e) { reportError(e); }
   $app.focus({ preventScroll: true });
 }
