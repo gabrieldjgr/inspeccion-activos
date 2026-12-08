@@ -73,7 +73,7 @@ export function mapV1ToV2({ buildings, departments, lastContext, projectId, now 
   }
   const ctx = lastContext ? { ...lastContext, building_id: codeToId.get(normKey(lastContext.building_code)) || null } : null;
   const project = {
-    schema_version: 1, id: projectId, name: 'Proyecto 1', client: '', site: '', units: 'imperial', valuer_code: '',
+    schema_version: 1, id: projectId, name: 'Project 1', client: '', site: '', units: 'imperial', valuer_code: '',
     status: 'active', created_at: now, updated_at: now, last_context: ctx, migrated_from_v1: true
   };
   return { project, buildings: outB, departments: outD, codeToId };
@@ -96,7 +96,7 @@ function migrateToV2(db, t, hadV1) {
   };
   if (!hadV1) { recreate(); return; }
 
-  const fail = (r) => () => { try { t.abort(); } catch (_) { /* noop */ } emit('error', r.error || new Error('Migración fallida')); };
+  const fail = (r) => () => { try { t.abort(); } catch (_) { /* noop */ } emit('error', r.error || new Error('Migration failed')); };
   const rB = t.objectStore('buildings').getAll();
   rB.onerror = fail(rB);
   rB.onsuccess = () => {
@@ -146,7 +146,7 @@ function openRequest() {
 export function openDb() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
-    if (!('indexedDB' in self)) { reject(new Error('Este navegador no soporta IndexedDB.')); return; }
+    if (!('indexedDB' in self)) { reject(new Error('This browser does not support IndexedDB.')); return; }
     let req;
     try { req = openRequest(); } catch (e) { reject(e); return; }
     req.onupgradeneeded = (ev) => {
@@ -162,8 +162,8 @@ export function openDb() {
       db.onclose = () => { dbPromise = null; };
       resolve(db);
     };
-    req.onerror = () => reject(req.error || new Error('No se pudo abrir la base de datos.'));
-    req.onblocked = () => emit('error', new Error('La base de datos está bloqueada por otra pestaña o ventana de la app. Ciérrala y recarga.'));
+    req.onerror = () => reject(req.error || new Error('Could not open the database.'));
+    req.onblocked = () => emit('error', new Error('The database is locked by another tab or window of the app. Close it and reload.'));
   });
   dbPromise.catch((e) => { dbPromise = null; emit('error', e); });
   return dbPromise;
@@ -172,13 +172,13 @@ export function openDb() {
 // Version of the DB on disk without creating or upgrading it (0 = it does not exist).
 export function probeVersion() {
   return new Promise((resolve, reject) => {
-    if (!('indexedDB' in self)) { reject(new Error('Este navegador no soporta IndexedDB.')); return; }
+    if (!('indexedDB' in self)) { reject(new Error('This browser does not support IndexedDB.')); return; }
     let creating = false;
     const req = indexedDB.open(DB_NAME);
     req.onupgradeneeded = () => { creating = true; req.transaction.abort(); };
     req.onsuccess = () => { const v = req.result.version; req.result.close(); resolve(v); };
     req.onerror = (e) => { if (creating) { e.preventDefault(); resolve(0); } else reject(req.error); };
-    req.onblocked = () => emit('error', new Error('La base de datos está bloqueada por otra pestaña o ventana de la app. Ciérrala y recarga.'));
+    req.onblocked = () => emit('error', new Error('The database is locked by another tab or window of the app. Close it and reload.'));
   });
 }
 
@@ -209,7 +209,7 @@ export async function tx(storeNames, mode, fn) {
     Promise.resolve(fn(names.length === 1 ? stores[names[0]] : stores)).then((r) => { result = r; }, (e) => { try { t.abort(); } catch (_) { /* noop */ } reject(e); });
     t.oncomplete = () => resolve(result);
     t.onerror = () => reject(t.error);
-    t.onabort = () => reject(t.error || new Error('Transacción cancelada'));
+    t.onabort = () => reject(t.error || new Error('Transaction cancelled'));
   });
 }
 

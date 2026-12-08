@@ -1,9 +1,9 @@
 {
   "id": "./",
-  "name": "Inspección de Activos",
-  "short_name": "Inspección",
-  "description": "Registro de activos en campo, 100 % offline.",
-  "lang": "es",
+  "name": "Asset Inspection",
+  "short_name": "Inspection",
+  "description": "Field asset inspection, 100% offline.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -23,12 +23,12 @@ export const HVAC_TYPES = {
   NO: ['N/A']
 };
 export const ISO_HELP = {
-  '1 - FRAME': 'Madera o materiales ligeros; la menos resistente al fuego',
-  '2 - JOISTED': 'Muros de mampostería con pisos/techo de madera',
-  '3 - NONCOMBUSTIBLE': 'Metal u otros materiales no combustibles',
-  '4 - MASONRY NONCOMBUSTIBLE': 'Muros de mampostería con pisos/techo no combustibles',
-  '5 - MODIFIED FIRE RESISTIVE': 'Resistencia al fuego > 1 h y < 2 h',
-  '6 - FIRE RESISTIVE': 'Resistencia al fuego > 2 h'
+  '1 - FRAME': 'Wood or light materials; least fire-resistant',
+  '2 - JOISTED': 'Masonry walls with wood floors/roof',
+  '3 - NONCOMBUSTIBLE': 'Metal or other noncombustible materials',
+  '4 - MASONRY NONCOMBUSTIBLE': 'Masonry walls with noncombustible floors/roof',
+  '5 - MODIFIED FIRE RESISTIVE': 'Fire resistance rating > 1 h and < 2 h',
+  '6 - FIRE RESISTIVE': 'Fire resistance rating > 2 h'
 };
 
 // Units of a measure field are stored with the value; `project` units drive the export/headers.
@@ -37,51 +37,51 @@ const FT_PER_M = 3.28084;
 const FT2_PER_M2 = 10.7639;
 
 export const SECTIONS = [
-  { key: 'ident', title: 'Identificación' },
-  { key: 'geo', title: 'Geometría' },
-  { key: 'areas', title: 'Áreas' },
-  { key: 'const', title: 'Construcción' },
-  { key: 'risk', title: 'Riesgo y sostenibilidad' },
-  { key: 'serv', title: 'Servicios' },
-  { key: 'office', title: 'Valores de gabinete (redondeos, se llenan en oficina)' }
+  { key: 'ident', title: 'Identification' },
+  { key: 'geo', title: 'Geometry' },
+  { key: 'areas', title: 'Areas' },
+  { key: 'const', title: 'Construction' },
+  { key: 'risk', title: 'Risk and sustainability' },
+  { key: 'serv', title: 'Services' },
+  { key: 'office', title: 'Office values (rounded, filled in at the office)' }
 ];
 
 // type: text | year | storeys | area | length | number | percent | list | yesno
 // For area/length the Excel header gets the unit appended (", Square Feet" / ", Meters"...).
 export const FIELDS = [
-  { key: 'code', col: 'A', header: 'AI Bldg #', type: 'text', section: 'ident', label: 'Código (BLDG #)' },
-  { key: 'name', col: 'B', header: 'Building Name', type: 'text', section: 'ident', label: 'Nombre del edificio' },
-  { key: 'fm_name', col: 'C', header: 'FM Name\n(if Different)', type: 'text', section: 'ident', label: 'Nombre FM (si es distinto)', help: 'Para edificios nuevos escribe NEW BUILDING' },
-  { key: 'occupancy', col: 'D', header: 'Occupancy', type: 'text', section: 'ident', label: 'Ocupación / uso', suggest: true, help: 'Ej.: PRODUCTION, STORAGE, OFFICES' },
-  { key: 'address', col: 'E', header: 'Address', type: 'text', section: 'ident', label: 'Dirección', help: 'Solo si es distinta a la del proyecto' },
-  { key: 'year_built', col: 'F', header: 'Year Built', type: 'year', section: 'ident', label: 'Año de construcción', help: 'Ej.: 1980 o 1960-1990' },
-  { key: 'gfa', col: 'G', header: 'Gross Floor Area (Above Grade)', type: 'area', section: 'areas', label: 'Área bruta sobre rasante' },
-  { key: 'gfa_rounded', col: 'H', header: 'Gross Floor Area (Above Grade)', suffix: 'Rounded', type: 'area', section: 'office', label: 'Área bruta, redondeada', office: true },
-  { key: 'mezzanine_area', col: 'I', header: 'Mezzanine Area', type: 'area', section: 'areas', label: 'Área de mezzanine' },
-  { key: 'mezzanine_rounded', col: 'J', header: 'Mezzanine Area', suffix: 'Rounded', type: 'area', section: 'office', label: 'Mezzanine, redondeada', office: true },
-  { key: 'basement_area', col: 'K', header: 'Basement Area', type: 'area', section: 'areas', label: 'Área de sótano' },
-  { key: 'basement_rounded', col: 'L', header: 'Basement Area', suffix: 'Rounded', type: 'area', section: 'office', label: 'Sótano, redondeada', office: true },
-  { key: 'total_gfa', col: 'M', header: 'Total\nGross Floor Area', type: 'area', section: 'office', label: 'Área bruta total', office: true },
-  { key: 'storeys', col: 'N', header: 'Number of Storeys + Basements', type: 'storeys', section: 'geo', label: 'Niveles + sótanos', help: 'Ej.: 2, 1 + MEZZANINE, 3 + 1 BASEMENT' },
-  { key: 'perimeter', col: 'O', header: 'Building\nPerimeter', type: 'length', section: 'geo', label: 'Perímetro' },
-  { key: 'perimeter_rounded', col: 'P', header: 'Building\nPerimeter', suffix: 'Rounded', type: 'length', section: 'office', label: 'Perímetro, redondeado', office: true },
-  { key: 'height', col: 'Q', header: 'Building Height', type: 'length', section: 'geo', label: 'Altura' },
-  { key: 'height_rounded', col: 'R', header: 'Building Height', suffix: 'Rounded', type: 'length', section: 'office', label: 'Altura, redondeada', office: true },
-  { key: 'frame', col: 'S', header: 'Frame', type: 'list', list: 'frame', section: 'const', label: 'Estructura (Frame)' },
-  { key: 'ground_floor', col: 'T', header: 'Ground Floor', type: 'list', list: 'ground_floor', section: 'const', label: 'Piso planta baja' },
-  { key: 'intermediate_floors', col: 'U', header: 'Intermediate Floors', type: 'list', list: 'intermediate_floors', section: 'const', label: 'Entrepisos' },
-  { key: 'walls', col: 'V', header: 'Walls', type: 'list', list: 'walls', section: 'const', label: 'Muros' },
-  { key: 'roof', col: 'W', header: 'Roof', type: 'list', list: 'roof', section: 'const', label: 'Techo' },
-  { key: 'sustainability', col: 'X', header: 'Sustainability', type: 'list', list: 'sustainability', section: 'risk', label: 'Sostenibilidad' },
-  { key: 'iso_code', col: 'Y', header: 'ISO Code', type: 'list', list: 'iso_code', section: 'risk', label: 'Código ISO', closed: true },
-  { key: 'fire_protection', col: 'Z', header: 'Fire Protection', type: 'list', list: 'fire_protection', section: 'risk', label: 'Protección contra incendio', closed: true },
-  { key: 'fire_protection_pct', col: 'AA', header: '%', type: 'percent', section: 'risk', label: '% cubierto por protección', help: '0 a 100' },
-  { key: 'hvac_category', col: 'AB', header: 'HVAC Category', type: 'list', list: 'hvac_category', section: 'serv', label: 'HVAC: categoría', closed: true },
-  { key: 'hvac_type', col: 'AC', header: 'HVAC Type', type: 'list', list: 'hvac_type', dependsOn: 'hvac_category', section: 'serv', label: 'HVAC: tipo' },
-  { key: 'plumbing', col: 'AD', header: 'Plumbing and Sewage Systems', type: 'yesno', section: 'serv', label: 'Plomería y drenaje' },
-  { key: 'electrical', col: 'AE', header: 'Electrical and Lighting Systems', type: 'yesno', section: 'serv', label: 'Eléctrico e iluminación' },
-  { key: 'elevators', col: 'AF', header: 'Elevators', type: 'yesno', section: 'serv', label: 'Elevadores' },
-  { key: 'other_equipment', col: 'AG', header: 'Other Service Equipment (Enter Description)', type: 'text', section: 'serv', label: 'Otro equipo de servicio', multiline: true }
+  { key: 'code', col: 'A', header: 'AI Bldg #', type: 'text', section: 'ident', label: 'Code (BLDG #)' },
+  { key: 'name', col: 'B', header: 'Building Name', type: 'text', section: 'ident', label: 'Building name' },
+  { key: 'fm_name', col: 'C', header: 'FM Name\n(if Different)', type: 'text', section: 'ident', label: 'FM name (if different)', help: 'For new buildings type NEW BUILDING' },
+  { key: 'occupancy', col: 'D', header: 'Occupancy', type: 'text', section: 'ident', label: 'Occupancy', suggest: true, help: 'E.g. PRODUCTION, STORAGE, OFFICES' },
+  { key: 'address', col: 'E', header: 'Address', type: 'text', section: 'ident', label: 'Address', help: 'Only if different from the project address' },
+  { key: 'year_built', col: 'F', header: 'Year Built', type: 'year', section: 'ident', label: 'Year built', help: 'E.g. 1980 or 1960-1990' },
+  { key: 'gfa', col: 'G', header: 'Gross Floor Area (Above Grade)', type: 'area', section: 'areas', label: 'Gross floor area (above grade)' },
+  { key: 'gfa_rounded', col: 'H', header: 'Gross Floor Area (Above Grade)', suffix: 'Rounded', type: 'area', section: 'office', label: 'Gross floor area, rounded', office: true },
+  { key: 'mezzanine_area', col: 'I', header: 'Mezzanine Area', type: 'area', section: 'areas', label: 'Mezzanine area' },
+  { key: 'mezzanine_rounded', col: 'J', header: 'Mezzanine Area', suffix: 'Rounded', type: 'area', section: 'office', label: 'Mezzanine area, rounded', office: true },
+  { key: 'basement_area', col: 'K', header: 'Basement Area', type: 'area', section: 'areas', label: 'Basement area' },
+  { key: 'basement_rounded', col: 'L', header: 'Basement Area', suffix: 'Rounded', type: 'area', section: 'office', label: 'Basement area, rounded', office: true },
+  { key: 'total_gfa', col: 'M', header: 'Total\nGross Floor Area', type: 'area', section: 'office', label: 'Total gross floor area', office: true },
+  { key: 'storeys', col: 'N', header: 'Number of Storeys + Basements', type: 'storeys', section: 'geo', label: 'Storeys + basements', help: 'E.g. 2, 1 + MEZZANINE, 3 + 1 BASEMENT' },
+  { key: 'perimeter', col: 'O', header: 'Building\nPerimeter', type: 'length', section: 'geo', label: 'Perimeter' },
+  { key: 'perimeter_rounded', col: 'P', header: 'Building\nPerimeter', suffix: 'Rounded', type: 'length', section: 'office', label: 'Perimeter, rounded', office: true },
+  { key: 'height', col: 'Q', header: 'Building Height', type: 'length', section: 'geo', label: 'Height' },
+  { key: 'height_rounded', col: 'R', header: 'Building Height', suffix: 'Rounded', type: 'length', section: 'office', label: 'Height, rounded', office: true },
+  { key: 'frame', col: 'S', header: 'Frame', type: 'list', list: 'frame', section: 'const', label: 'Frame' },
+  { key: 'ground_floor', col: 'T', header: 'Ground Floor', type: 'list', list: 'ground_floor', section: 'const', label: 'Ground floor' },
+  { key: 'intermediate_floors', col: 'U', header: 'Intermediate Floors', type: 'list', list: 'intermediate_floors', section: 'const', label: 'Intermediate floors' },
+  { key: 'walls', col: 'V', header: 'Walls', type: 'list', list: 'walls', section: 'const', label: 'Walls' },
+  { key: 'roof', col: 'W', header: 'Roof', type: 'list', list: 'roof', section: 'const', label: 'Roof' },
+  { key: 'sustainability', col: 'X', header: 'Sustainability', type: 'list', list: 'sustainability', section: 'risk', label: 'Sustainability' },
+  { key: 'iso_code', col: 'Y', header: 'ISO Code', type: 'list', list: 'iso_code', section: 'risk', label: 'ISO code', closed: true },
+  { key: 'fire_protection', col: 'Z', header: 'Fire Protection', type: 'list', list: 'fire_protection', section: 'risk', label: 'Fire protection', closed: true },
+  { key: 'fire_protection_pct', col: 'AA', header: '%', type: 'percent', section: 'risk', label: '% covered by fire protection', help: '0 to 100' },
+  { key: 'hvac_category', col: 'AB', header: 'HVAC Category', type: 'list', list: 'hvac_category', section: 'serv', label: 'HVAC category', closed: true },
+  { key: 'hvac_type', col: 'AC', header: 'HVAC Type', type: 'list', list: 'hvac_type', dependsOn: 'hvac_category', section: 'serv', label: 'HVAC type' },
+  { key: 'plumbing', col: 'AD', header: 'Plumbing and Sewage Systems', type: 'yesno', section: 'serv', label: 'Plumbing and sewage' },
+  { key: 'electrical', col: 'AE', header: 'Electrical and Lighting Systems', type: 'yesno', section: 'serv', label: 'Electrical and lighting' },
+  { key: 'elevators', col: 'AF', header: 'Elevators', type: 'yesno', section: 'serv', label: 'Elevators' },
+  { key: 'other_equipment', col: 'AG', header: 'Other Service Equipment (Enter Description)', type: 'text', section: 'serv', label: 'Other service equipment', multiline: true }
 ];
 export const FIELD = Object.fromEntries(FIELDS.map((f) => [f.key, f]));
 // Fields stored inside building.fields (code and name live on the record itself).
@@ -109,13 +109,13 @@ export function evalExpr(input) {
   const num = () => {
     skip();
     const m = /^\d+(\.\d+)?|^\.\d+/.exec(src.slice(i));
-    if (!m) throw new Error('Número esperado');
+    if (!m) throw new Error('Number expected');
     i += m[0].length;
     return Number(m[0]);
   };
   const factor = () => {
     skip();
-    if (peek() === '(') { i++; const v = expr(); skip(); if (peek() !== ')') throw new Error('Falta “)”'); i++; return v; }
+    if (peek() === '(') { i++; const v = expr(); skip(); if (peek() !== ')') throw new Error('Missing “)”'); i++; return v; }
     if (peek() === '-') { i++; return -factor(); }
     if (peek() === '+') { i++; return factor(); }
     return num();
@@ -124,7 +124,7 @@ export function evalExpr(input) {
     let v = factor();
     for (;;) {
       skip();
-      if (peek() === '*') { i++; v *= factor(); } else if (peek() === '/') { i++; const d = factor(); if (d === 0) throw new Error('División entre cero'); v /= d; } else return v;
+      if (peek() === '*') { i++; v *= factor(); } else if (peek() === '/') { i++; const d = factor(); if (d === 0) throw new Error('Division by zero'); v /= d; } else return v;
     }
   };
   function expr() {
@@ -133,8 +133,8 @@ export function evalExpr(input) {
   }
   const v = expr();
   skip();
-  if (i < src.length) throw new Error(`Carácter no válido: “${src[i]}”`);
-  if (!Number.isFinite(v)) throw new Error('Resultado no válido');
+  if (i < src.length) throw new Error(`Invalid character: “${src[i]}”`);
+  if (!Number.isFinite(v)) throw new Error('Invalid result');
   return Math.round(v * 1e6) / 1e6;
 }
 
@@ -159,9 +159,9 @@ export function validateYear(s) {
   if (!t) return null;
   const m = /^(\d{4})(?:\s*-\s*(\d{4}))?$/.exec(t);
   const now = new Date().getFullYear() + 1;
-  if (!m) return 'Usa un año (1980) o un rango (1960-1990).';
+  if (!m) return 'Use a year (1980) or a range (1960-1990).';
   const a = Number(m[1]); const b = m[2] ? Number(m[2]) : a;
-  if (a < 1700 || b > now || b < a) return 'Año fuera de rango.';
+  if (a < 1700 || b > now || b < a) return 'Year out of range.';
   return null;
 }
 
@@ -204,4 +204,4 @@ export function buildingStatus(b, counts) {
   if (photos || counts?.audio || counts?.chunk || b.field_updated_at) return 'in_progress';
   return 'pending';
 }
-export const STATUS_LABEL = { pending: 'Pendiente', in_progress: 'En proceso', inspected: 'Inspeccionado' };
+export const STATUS_LABEL = { pending: 'Pending', in_progress: 'In progress', inspected: 'Inspected' };

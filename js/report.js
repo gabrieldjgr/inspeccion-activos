@@ -2,13 +2,13 @@
 // records without photo / note / plate photo. Data gathering (IndexedDB) + pure rendering (renderReport).
 import * as db from './db.js';
 import { APP_VERSION } from './version.js';
-import { getSavedAssets, getMedia, mediaIndex, countsOf, isPending, nowIso, assetLabel } from './data.js';
+import { getSavedAssets, getMedia, mediaIndex, countsOf, isPending, nowIso, assetLabel, floorLabel as floorName } from './data.js';
 import { DATA_FIELDS, isFilled, buildingStatus, STATUS_LABEL } from './bldg-schema.js';
 import { PdfDoc } from './pdf.js';
 import { projectSlug } from './projects.js';
 
-const floorLabel = (f) => (/^\d+$/.test(f) ? `Piso ${f}` : f || '—');
-const byCode = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true });
+const floorLabel = (f) => floorName(f) || '—';
+const byCode = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
 
 export async function gatherReport(project) {
   const pid = project.id;
@@ -66,22 +66,22 @@ const STATUS_FILL = { inspected: '#dcfce7', in_progress: '#fef3c7', pending: nul
 
 // Pure: report data -> PDF bytes.
 export function renderReport(d) {
-  const fmtDate = (iso) => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? iso : t.toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' }); };
+  const fmtDate = (iso) => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? iso : t.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }); };
   const pdf = new PdfDoc({
     footer: (doc, n, total) => {
       doc.line(doc.margin, doc.height - 32, doc.width - doc.margin, doc.height - 32, { color: '#cbd5e1' });
-      doc.text(doc.margin, doc.height - 28, `${d.project.name} · Reporte de avance · ${fmtDate(d.generatedAt)}`, { size: 7.5, color: '#64748b' });
-      doc.text(doc.margin, doc.height - 28, `Página ${n} de ${total}`, { size: 7.5, color: '#64748b', align: 'right', width: doc.width - 2 * doc.margin });
+      doc.text(doc.margin, doc.height - 28, `${d.project.name} · Progress report · ${fmtDate(d.generatedAt)}`, { size: 7.5, color: '#64748b' });
+      doc.text(doc.margin, doc.height - 28, `Page ${n} of ${total}`, { size: 7.5, color: '#64748b', align: 'right', width: doc.width - 2 * doc.margin });
     }
   });
   const M = pdf.margin; const W = pdf.width - 2 * M; const t = d.totals;
   // ---- header
   pdf.rect(0, 0, pdf.width, 74, { fill: '#1e3a5f' });
-  pdf.text(M, 18, 'Reporte de avance del levantamiento', { size: 9, color: '#cbd5e1', bold: true });
+  pdf.text(M, 18, 'Field survey progress report', { size: 9, color: '#cbd5e1', bold: true });
   pdf.text(M, 32, d.project.name, { size: 20, bold: true, color: '#ffffff' });
   pdf.text(M, 56, [d.project.client, d.project.site].filter(Boolean).join(' · ') || ' ', { size: 9, color: '#e2e8f0' });
   pdf.y = 88;
-  pdf.text(M, pdf.y, `Generado: ${fmtDate(d.generatedAt)}   ·   Valuador: ${d.project.valuer || '—'}${d.inspector ? ' (' + d.inspector + ')' : ''}   ·   App ${APP_VERSION}`, { size: 8.5, color: '#475569' });
+  pdf.text(M, pdf.y, `Generated: ${fmtDate(d.generatedAt)}   ·   Appraiser: ${d.project.valuer || '—'}${d.inspector ? ' (' + d.inspector + ')' : ''}   ·   App ${APP_VERSION}`, { size: 8.5, color: '#475569' });
   pdf.y += 20;
 
   // ---- KPI boxes
@@ -93,10 +93,10 @@ export function renderReport(d) {
     pdf.wrap(sub || '', 7, w - 16).slice(0, 2).forEach((l, i) => pdf.text(x + 8, pdf.y + 42 + i * 9, l, { size: 7, color: '#475569' }));
   };
   const bw = (W - 3 * 8) / 4;
-  box(M, bw, 'EDIFICIOS INSPECCIONADOS', `${t.inspected} / ${t.buildings}`, `${pct} % · ${t.inProgress} en proceso · ${t.pending} pendientes`, '#166534');
-  box(M + (bw + 8), bw, 'ACTIVOS', t.assets, t.pre ? `Precarga: ${t.preDone}/${t.pre} inspeccionados · ${t.today} hoy` : `${t.today} hoy · ${t.toExport} por exportar`);
-  box(M + 2 * (bw + 8), bw, 'EVIDENCIA', `${t.photos} fotos`, `${t.audios} notas de voz`);
-  box(M + 3 * (bw + 8), bw, 'POR REVISAR', t.noPhoto + t.noNote, `${t.noPhoto} sin foto · ${t.noNote} sin nota · ${t.noPlate} sin placa`, t.noPhoto + t.noNote ? '#b45309' : '#166534');
+  box(M, bw, 'BUILDINGS INSPECTED', `${t.inspected} / ${t.buildings}`, `${pct}% · ${t.inProgress} in progress · ${t.pending} pending`, '#166534');
+  box(M + (bw + 8), bw, 'ASSETS', t.assets, t.pre ? `Preload: ${t.preDone}/${t.pre} inspected · ${t.today} today` : `${t.today} today · ${t.toExport} to export`);
+  box(M + 2 * (bw + 8), bw, 'EVIDENCE', `${t.photos} photos`, `${t.audios} voice notes`);
+  box(M + 3 * (bw + 8), bw, 'TO REVIEW', t.noPhoto + t.noNote, `${t.noPhoto} no photo · ${t.noNote} no note · ${t.noPlate} no plate`, t.noPhoto + t.noNote ? '#b45309' : '#166534');
   pdf.y += 78;
   // progress bar
   pdf.rect(M, pdf.y, W, 10, { fill: '#e2e8f0' });
@@ -106,48 +106,48 @@ export function renderReport(d) {
     if (wp) pdf.rect(M + wi, pdf.y, wp, 10, { fill: '#f59e0b' });
   }
   pdf.y += 14;
-  pdf.text(M, pdf.y, 'Verde: inspeccionado · Ámbar: en proceso · Gris: pendiente', { size: 7.5, color: '#64748b' });
+  pdf.text(M, pdf.y, 'Green: inspected · Amber: in progress · Gray: pending', { size: 7.5, color: '#64748b' });
   pdf.y += 18;
-  if (d.drafts) pdf.paragraph(`Hay ${d.drafts} borrador(es) sin guardar en este teléfono (no se cuentan).`, { size: 8.5, color: '#b45309' });
+  if (d.drafts) pdf.paragraph(`There are ${d.drafts} unsaved draft(s) on this phone (not counted).`, { size: 8.5, color: '#b45309' });
 
   const h2 = (s) => { pdf.ensure(40); pdf.y += 4; pdf.text(M, pdf.y, s, { size: 12.5, bold: true, color: '#1e3a5f' }); pdf.y += 18; };
 
   // ---- buildings
-  h2(`Edificios (${t.buildings})`);
+  h2(`Buildings (${t.buildings})`);
   if (d.buildings.length) {
     pdf.table(
-      [{ title: 'Código', width: 50 }, { title: 'Nombre', width: 175 }, { title: 'Estado', width: 75 }, { title: 'Fotos', width: 40, align: 'right' }, { title: 'Voz', width: 35, align: 'right' }, { title: 'Activos', width: 45, align: 'right' }, { title: `Campos (de ${d.fieldTotal})`, width: W - 420, align: 'right' }],
+      [{ title: 'Code', width: 50 }, { title: 'Name', width: 175 }, { title: 'Status', width: 75 }, { title: 'Photos', width: 40, align: 'right' }, { title: 'Voice', width: 35, align: 'right' }, { title: 'Assets', width: 45, align: 'right' }, { title: `Fields (of ${d.fieldTotal})`, width: W - 420, align: 'right' }],
       d.buildings.map((b) => [{ text: b.code, bold: true, fill: STATUS_FILL[b.status] }, b.name, { text: STATUS_LABEL[b.status], color: STATUS_COLOR[b.status], bold: true }, { text: String(b.photos), color: b.photos ? '#111111' : '#b45309' }, String(b.audios), String(b.assets), String(b.filled)])
     );
-  } else pdf.paragraph('Aún no hay edificios en el proyecto.', { size: 9, color: '#475569' });
-  if (d.orphanCodes.length) pdf.paragraph(`Activos con edificio que no está en la lista: ${d.orphanCodes.join(', ')}.`, { size: 8.5, color: '#b45309' });
+  } else pdf.paragraph('No buildings in the project yet.', { size: 9, color: '#475569' });
+  if (d.orphanCodes.length) pdf.paragraph(`Assets with a building that is not in the list: ${d.orphanCodes.join(', ')}.`, { size: 8.5, color: '#b45309' });
 
   if (d.preByBuilding?.length) {
-    h2(`Precarga: ${t.preDone} de ${t.pre} activos inspeccionados`);
-    pdf.table([{ title: 'Edificio', width: W - 300 }, { title: 'Precargados', width: 100, align: 'right' }, { title: 'Inspeccionados', width: 100, align: 'right' }, { title: 'Pendientes', width: 100, align: 'right' }],
+    h2(`Preload: ${t.preDone} of ${t.pre} assets inspected`);
+    pdf.table([{ title: 'Building', width: W - 300 }, { title: 'Preloaded', width: 100, align: 'right' }, { title: 'Inspected', width: 100, align: 'right' }, { title: 'Pending', width: 100, align: 'right' }],
       d.preByBuilding.map(([k, m]) => [{ text: k, bold: true }, String(m.total), { text: String(m.done), color: '#166534' }, { text: String(m.total - m.done), color: m.total - m.done ? '#b45309' : '#166534', bold: m.total - m.done > 0 }]));
   }
   // ---- assets by department / building-floor
-  h2('Activos por departamento');
-  if (d.byDepartment.length) pdf.table([{ title: 'Departamento', width: W - 80 }, { title: 'Activos', width: 80, align: 'right' }], d.byDepartment.map(([k, n]) => [k, String(n)]));
-  else pdf.paragraph('Aún no hay activos.', { size: 9, color: '#475569' });
-  if (d.byFloor.length) { h2('Activos por edificio y piso'); pdf.table([{ title: 'Edificio · piso', width: W - 80 }, { title: 'Activos', width: 80, align: 'right' }], d.byFloor.map(([k, n]) => [k, String(n)])); }
-  if (d.perDay.length) { h2('Activos registrados por día (últimos 10 días con registros)'); pdf.table([{ title: 'Fecha', width: W - 80 }, { title: 'Activos', width: 80, align: 'right' }], d.perDay.map(([k, n]) => [k, String(n)])); }
+  h2('Assets by department');
+  if (d.byDepartment.length) pdf.table([{ title: 'Department', width: W - 80 }, { title: 'Assets', width: 80, align: 'right' }], d.byDepartment.map(([k, n]) => [k, String(n)]));
+  else pdf.paragraph('No assets yet.', { size: 9, color: '#475569' });
+  if (d.byFloor.length) { h2('Assets by building and floor'); pdf.table([{ title: 'Building · floor', width: W - 80 }, { title: 'Assets', width: 80, align: 'right' }], d.byFloor.map(([k, n]) => [k, String(n)])); }
+  if (d.perDay.length) { h2('Assets recorded per day (last 10 days with records)'); pdf.table([{ title: 'Date', width: W - 80 }, { title: 'Assets', width: 80, align: 'right' }], d.perDay.map(([k, n]) => [k, String(n)])); }
 
   // ---- to review
   const list = (title, rows, note) => {
     h2(`${title} (${rows.length})`);
-    if (!rows.length) { pdf.paragraph('Ninguno.', { size: 9, color: '#166534' }); return; }
+    if (!rows.length) { pdf.paragraph('None.', { size: 9, color: '#166534' }); return; }
     if (note) pdf.paragraph(note, { size: 8.5, color: '#475569' });
-    pdf.table([{ title: 'ID', width: 95 }, { title: 'Edificio', width: 60 }, { title: 'Piso', width: 70 }, { title: 'Departamento', width: W - 345 }, { title: 'Fotos', width: 40, align: 'right' }, { title: 'Voz', width: 40, align: 'right' }, { title: 'Fecha', width: 40 }],
-      rows.map((a) => [{ text: a.id, bold: true }, a.building, floorLabel(a.floor), a.department + (a.copied ? ' (copia)' : ''), String(a.photos), String(a.audios), a.created.slice(5)]));
+    pdf.table([{ title: 'ID', width: 95 }, { title: 'Building', width: 60 }, { title: 'Floor', width: 70 }, { title: 'Department', width: W - 345 }, { title: 'Photos', width: 40, align: 'right' }, { title: 'Voice', width: 40, align: 'right' }, { title: 'Date', width: 40 }],
+      rows.map((a) => [{ text: a.id, bold: true }, a.building, floorLabel(a.floor), a.department + (a.copied ? ' (copy)' : ''), String(a.photos), String(a.audios), a.created.slice(5)]));
   };
-  list('Activos sin foto', d.assets.filter((a) => !a.photos));
-  list('Activos sin nota (ni texto ni voz)', d.assets.filter((a) => !a.hasNote));
-  list('Activos con fotos pero sin foto de placa', d.assets.filter((a) => a.photos && !a.plate), 'Puede que la placa esté entre las fotos sin clasificar; si el equipo no tiene placa, ignorar.');
+  list('Assets without photo', d.assets.filter((a) => !a.photos));
+  list('Assets without note (no text or voice)', d.assets.filter((a) => !a.hasNote));
+  list('Assets with photos but no plate photo', d.assets.filter((a) => a.photos && !a.plate), 'The plate may be among the unclassified photos; if the equipment has no plate, ignore.');
   const bNoPhoto = d.buildings.filter((b) => !b.photos);
-  h2(`Edificios sin foto (${bNoPhoto.length})`);
-  pdf.paragraph(bNoPhoto.length ? bNoPhoto.map((b) => `${b.code} ${b.name}`).join(' · ') : 'Ninguno.', { size: 9, color: bNoPhoto.length ? '#111111' : '#166534' });
+  h2(`Buildings without photo (${bNoPhoto.length})`);
+  pdf.paragraph(bNoPhoto.length ? bNoPhoto.map((b) => `${b.code} ${b.name}`).join(' · ') : 'None.', { size: 9, color: bNoPhoto.length ? '#111111' : '#166534' });
   return pdf.output();
 }
 
@@ -155,7 +155,7 @@ export async function buildReportPdf(project) {
   const data = await gatherReport(project);
   const bytes = renderReport(data);
   const stamp = data.generatedAt.slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
-  return { blob: new Blob([bytes], { type: 'application/pdf' }), name: `avance_${projectSlug(project)}_${stamp}.pdf`, data };
+  return { blob: new Blob([bytes], { type: 'application/pdf' }), name: `progress_${projectSlug(project)}_${stamp}.pdf`, data };
 }
 
 // Build the PDF and share it (WhatsApp, Teams, Outlook, Drive…) where Web Share with files is supported;
@@ -165,7 +165,7 @@ export async function shareReport(h, { download = false } = {}) {
   const file = new File([r.blob], r.name, { type: 'application/pdf' });
   if (!download) {
     try {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: r.name, text: `Avance ${h.state.project.name}` }); return 'shared'; }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: r.name, text: `Progress ${h.state.project.name}` }); return 'shared'; }
     } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
   }
   h.download(r.name, r.blob);

@@ -10,30 +10,30 @@ export const headerKey = (h) => norm(h).replace(/[^a-z0-9]/g, '');
 // Source columns (English headers of the costing template, row 3 of "M&E"). key -> {header, label (Spanish, for the note), aliases}
 export const SOURCE_FIELDS = [
   { key: 'tio', header: 'Typing Input Order', label: 'TIO', aliases: ['typinginputorder', 'tio', 'ordendecaptura', 'ordemdecaptura', 'inputorder'] },
-  { key: 'building', header: 'Building', label: 'Edificio', aliases: ['building', 'edificio', 'bldgcode'] },
-  { key: 'floor', header: 'Floor/Area', label: 'Piso/área', aliases: ['floorarea', 'floor', 'piso', 'pisoarea', 'andararea', 'area'] },
-  { key: 'appraiser', header: 'Appraiser', label: 'Valuador', aliases: ['appraiser', 'valuador', 'avaliador'] },
-  { key: 'page', header: 'Field Note Page No.', label: 'Pág. nota de campo', aliases: ['fieldnotepageno', 'ndepagnotadecampo', 'numerodapaginadanotadecampo'] },
-  { key: 'line', header: 'Field Note Line No.', label: 'Línea nota de campo', aliases: ['fieldnotelineno', 'ndelineanotadecampo', 'numerodalinhadanotadecampo'] },
-  { key: 'department', header: 'Department', label: 'Departamento', aliases: ['department', 'departamento'] },
-  { key: 'lot', header: 'Part of a Lot?', label: 'Parte de un lote', aliases: ['partofalot', 'partedeunlote', 'partedolote'] },
-  { key: 'asset_no', header: 'Asset No.', label: 'No. de activo', aliases: ['assetno', 'noactivo', 'numerodeativos'] },
-  { key: 'qty', header: 'Qty', label: 'Cantidad', aliases: ['qty', 'cantidad', 'quantidade', 'quantity'] },
-  { key: 'description', header: 'Base (Short) Asset Description', label: 'Descripción', aliases: ['baseshortassetdescription', 'descripcionbasedeactivocorta', 'descricaodabasedeativoscurta', 'description', 'descripcion'] },
-  { key: 'make', header: 'Make', label: 'Marca', aliases: ['make', 'fabricante', 'marca'] },
-  { key: 'model', header: 'Model', label: 'Modelo', aliases: ['model', 'modelo'] },
-  { key: 'serial', header: 'Serial No.', label: 'Serie', aliases: ['serialno', 'nodeserie', 'numerodeserie', 'serie', 'serial'] },
-  { key: 'year', header: 'Year New', label: 'Año', aliases: ['yearnew', 'anonuevo', 'anonovo', 'year'] },
-  { key: 'size', header: 'Size/Capacity/Power', label: 'Tamaño/capacidad/potencia', aliases: ['sizecapacitypower', 'tamanocapacidadpotencia', 'tamanhocapacidadepotencia'] },
-  { key: 'qualifier', header: 'Qualifier or Material Type', label: 'Calificador/material', aliases: ['qualifierormaterialtype', 'calificadorotipodematerial', 'qualificadoroutipodematerial'] },
-  { key: 'additional', header: 'Additional Asset Description', label: 'Descripción adicional', aliases: ['additionalassetdescription', 'descripcionadicionaldelactivo', 'descricaoadicionaldoativo'] },
-  { key: 'condition', header: 'Condition', label: 'Condición', aliases: ['condition', 'condicion', 'condicao'] },
-  { key: 'field_notes', header: 'Field Notes', label: 'Notas de campo', aliases: ['fieldnotes', 'notasdecampo'] },
-  { key: 'hist_cost', header: 'Historical Cost', label: 'Costo histórico', aliases: ['historicalcost', 'costohistorico'] },
-  { key: 'date_acquired', header: 'Date Acquired', label: 'Fecha de adquisición', aliases: ['dateacquired', 'fechadeadquisicion'] },
+  { key: 'building', header: 'Building', label: 'Building', aliases: ['building', 'edificio', 'bldgcode'] },
+  { key: 'floor', header: 'Floor/Area', label: 'Floor/area', aliases: ['floorarea', 'floor', 'piso', 'pisoarea', 'andararea', 'area'] },
+  { key: 'appraiser', header: 'Appraiser', label: 'Appraiser', aliases: ['appraiser', 'valuador', 'avaliador'] },
+  { key: 'page', header: 'Field Note Page No.', label: 'Field note page', aliases: ['fieldnotepageno', 'ndepagnotadecampo', 'numerodapaginadanotadecampo'] },
+  { key: 'line', header: 'Field Note Line No.', label: 'Field note line', aliases: ['fieldnotelineno', 'ndelineanotadecampo', 'numerodalinhadanotadecampo'] },
+  { key: 'department', header: 'Department', label: 'Department', aliases: ['department', 'departamento'] },
+  { key: 'lot', header: 'Part of a Lot?', label: 'Part of a lot', aliases: ['partofalot', 'partedeunlote', 'partedolote'] },
+  { key: 'asset_no', header: 'Asset No.', label: 'Asset no.', aliases: ['assetno', 'noactivo', 'numerodeativos'] },
+  { key: 'qty', header: 'Qty', label: 'Qty', aliases: ['qty', 'cantidad', 'quantidade', 'quantity'] },
+  { key: 'description', header: 'Base (Short) Asset Description', label: 'Description', aliases: ['baseshortassetdescription', 'descripcionbasedeactivocorta', 'descricaodabasedeativoscurta', 'description', 'descripcion'] },
+  { key: 'make', header: 'Make', label: 'Make', aliases: ['make', 'fabricante', 'marca'] },
+  { key: 'model', header: 'Model', label: 'Model', aliases: ['model', 'modelo'] },
+  { key: 'serial', header: 'Serial No.', label: 'Serial', aliases: ['serialno', 'nodeserie', 'numerodeserie', 'serie', 'serial'] },
+  { key: 'year', header: 'Year New', label: 'Year', aliases: ['yearnew', 'anonuevo', 'anonovo', 'year'] },
+  { key: 'size', header: 'Size/Capacity/Power', label: 'Size/capacity/power', aliases: ['sizecapacitypower', 'tamanocapacidadpotencia', 'tamanhocapacidadepotencia'] },
+  { key: 'qualifier', header: 'Qualifier or Material Type', label: 'Qualifier/material', aliases: ['qualifierormaterialtype', 'calificadorotipodematerial', 'qualificadoroutipodematerial'] },
+  { key: 'additional', header: 'Additional Asset Description', label: 'Additional description', aliases: ['additionalassetdescription', 'descripcionadicionaldelactivo', 'descricaoadicionaldoativo'] },
+  { key: 'condition', header: 'Condition', label: 'Condition', aliases: ['condition', 'condicion', 'condicao'] },
+  { key: 'field_notes', header: 'Field Notes', label: 'Field notes', aliases: ['fieldnotes', 'notasdecampo'] },
+  { key: 'hist_cost', header: 'Historical Cost', label: 'Historical cost', aliases: ['historicalcost', 'costohistorico'] },
+  { key: 'date_acquired', header: 'Date Acquired', label: 'Date acquired', aliases: ['dateacquired', 'fechadeadquisicion'] },
   // App-only columns (template): a ready-made note and the inspected flag.
-  { key: 'note', header: 'App Note', label: 'Nota', aliases: ['appnote', 'notaapp', 'nota', 'notes', 'notas', 'notageneral'] },
-  { key: 'inspected', header: 'Inspected', label: 'Inspeccionado', aliases: ['inspected', 'inspeccionado', 'verificado'] }
+  { key: 'note', header: 'App Note', label: 'Note', aliases: ['appnote', 'notaapp', 'nota', 'notes', 'notas', 'notageneral'] },
+  { key: 'inspected', header: 'Inspected', label: 'Inspected', aliases: ['inspected', 'inspeccionado', 'verificado'] }
 ];
 const KEY_OF = (() => { const m = new Map(); for (const f of SOURCE_FIELDS) for (const a of f.aliases) if (!m.has(a)) m.set(a, f.key); return m; })();
 const LABEL = Object.fromEntries(SOURCE_FIELDS.map((f) => [f.key, f.label]));
@@ -53,7 +53,7 @@ export function mapFloor(raw) {
   return t;
 }
 
-export const SPECIAL_BUILDINGS = { 'SIN-EDIF': 'SIN EDIFICIO (REASIGNAR EN SITIO)', YARD: 'YARD (EXTERIOR / PATIO)', THROUGHOUT: 'THROUGHOUT (TODA LA PLANTA)' };
+export const SPECIAL_BUILDINGS = { 'SIN-EDIF': 'NO BUILDING (REASSIGN ON SITE)', YARD: 'YARD (OUTSIDE)', THROUGHOUT: 'THROUGHOUT (PLANT-WIDE)' };
 
 const cellText = (c) => {
   const v = c && typeof c === 'object' ? c.v : c;
@@ -69,17 +69,17 @@ const fmtDate = (s) => { const n = Number(s); if (Number.isFinite(n) && n > 2000
 export function buildNote(f, lotParent) {
   const L = [];
   const head = [f.qty && f.qty !== '1' ? `(${f.qty})` : '', f.description].filter(Boolean).join(' ');
-  L.push(`[PRECARGA${f.tio ? ' · TIO ' + f.tio : ''}] ${head || 'SIN DESCRIPCIÓN'}`);
+  L.push(`[PRELOAD${f.tio ? ' · TIO ' + f.tio : ''}] ${head || 'NO DESCRIPTION'}`);
   const pairs = (keys) => keys.filter((k) => f[k]).map((k) => `${LABEL[k]}: ${k === 'hist_cost' ? fmtMoney(f[k]) : k === 'date_acquired' ? fmtDate(f[k]) : f[k]}`);
   const lines = [
     pairs(['make', 'model', 'serial']),
     pairs(['year', 'size']),
     pairs(['qty', 'qualifier', 'condition']),
     pairs(['additional']),
-    lotParent ? [`Parte del lote: ${lotParent.description || '—'}${lotParent.tio ? ' (TIO ' + lotParent.tio + ')' : ''}`] : (f.lot && /^y/i.test(f.lot) ? ['Parte de un lote: SÍ'] : []),
+    lotParent ? [`Part of lot: ${lotParent.description || '—'}${lotParent.tio ? ' (TIO ' + lotParent.tio + ')' : ''}`] : (f.lot && /^y/i.test(f.lot) ? ['Part of a lot: YES'] : []),
     pairs(['asset_no', 'appraiser', 'page', 'line']),
     pairs(['hist_cost', 'date_acquired']),
-    [`Ubicación original: ${[f.building || '—', f.floor || '—', f.department || '—'].join(' · ')}`],
+    [`Original location: ${[f.building || '—', f.floor || '—', f.department || '—'].join(' · ')}`],
     pairs(['field_notes'])
   ];
   for (const l of lines) if (l.length) L.push(l.join(' · '));
@@ -134,17 +134,17 @@ export function parseAssetsFile(bytes, fileName) {
     const line = r + 1;
     const f = {};
     for (const [k, i] of Object.entries(colOf)) { const t = cellText(row[i]); if (t) f[k] = t.replace(/[ \t]+/g, ' '); }
-    if (!f.description && !f.note && !f.make && !f.model) { out.warnings.push({ line, msg: 'Fila sin descripción, marca ni modelo: se omite.' }); continue; }
+    if (!f.description && !f.note && !f.make && !f.model) { out.warnings.push({ line, msg: 'Row without description, make or model: skipped.' }); continue; }
     let tio = f.tio ? f.tio.replace(/\.0+$/, '') : '';
-    if (tio && seen.has(tio)) { out.errors.push({ line, msg: `TIO ${tio} repetido (ya está en la fila ${seen.get(tio)}); se omite.` }); continue; }
-    if (!tio) out.warnings.push({ line, msg: 'Sin Typing Input Order: se importa sin referencia para cruzar.' });
+    if (tio && seen.has(tio)) { out.errors.push({ line, msg: `TIO ${tio} repeated (already in row ${seen.get(tio)}); skipped.` }); continue; }
+    if (!tio) out.warnings.push({ line, msg: 'No Typing Input Order: imported without a cross-reference.' });
     else seen.set(tio, line);
     const isLotChild = /^(y|s)/i.test(f.lot || '');
     const lotParent = isLotChild && parent ? { tio: parent.tio, description: parent.description } : null;
     if (!isLotChild) parent = { tio, description: f.description || '' };
     const rawB = String(f.building || '').trim().toUpperCase();
     const building = rawB || 'SIN-EDIF';
-    if (!rawB) out.warnings.push({ line, msg: `Sin edificio${tio ? ' (TIO ' + tio + ')' : ''}: va a SIN-EDIF para reasignarlo en sitio.` });
+    if (!rawB) out.warnings.push({ line, msg: `No building${tio ? ' (TIO ' + tio + ')' : ''}: goes to SIN-EDIF to be reassigned on site.` });
     const insp = f.inspected ? /^(y|s|1|true|x)/i.test(f.inspected) : null;
     const { note: givenNote, inspected: _i, ...prelist } = f;
     out.rows.push({
@@ -152,7 +152,7 @@ export function parseAssetsFile(bytes, fileName) {
       note: givenNote || buildNote(f, lotParent), inspected: insp, prelist, lotParent
     });
   }
-  if (!out.rows.length && !out.errors.length) out.errors.push({ line: 0, msg: 'La hoja de activos no tiene filas debajo de los encabezados.' });
+  if (!out.rows.length && !out.errors.length) out.errors.push({ line: 0, msg: 'The asset sheet has no rows below the headers.' });
   return out;
 }
 
@@ -188,17 +188,17 @@ export function buildAssetTemplate() {
   const cols = SOURCE_FIELDS;
   const header = cols.map((f) => ({ v: f.header, s: 'head' }));
   const help = [
-    [{ v: 'Plantilla de activos (precarga)', s: 'bold' }],
-    ['Una fila por activo. Mismas columnas que la hoja M&E del costing template (se puede copiar y pegar).'],
-    ['Typing Input Order (TIO): número único para cruzar después con el Excel de costeo. Building: código del edificio (B1…); vacío = SIN-EDIF.'],
-    ['App Note (opcional): si se llena, es la nota del activo; si no, la app arma la nota con todas las columnas.'],
-    ['Inspected (opcional): YES si ya fue verificado en sitio; vacío o NO = por inspeccionar.'],
-    ['En la app: Edificios → Importar Excel. La hoja Mobile (vehículos) nunca se importa.']
+    [{ v: 'Asset template (preload)', s: 'bold' }],
+    ['One row per asset. Same columns as the M&E sheet of the costing template (copy and paste works).'],
+    ['Typing Input Order (TIO): unique number to cross-reference later with the costing Excel. Building: building code (B1…); empty = SIN-EDIF.'],
+    ['App Note (optional): if filled, it is the asset note; otherwise the app builds the note from all columns.'],
+    ['Inspected (optional): YES if already verified on site; empty or NO = to inspect.'],
+    ['In the app: Buildings → Import Excel. The Mobile (vehicles) sheet is never imported.']
   ];
   return writeXlsx({
     sheets: [
       { name: 'M&E', rows: [header], headerHeight: 48, freeze: { row: 1, col: 1 }, cols: cols.map((f) => ({ width: ['description', 'additional', 'field_notes', 'note'].includes(f.key) ? 40 : 16 })) },
-      { name: 'Instrucciones', rows: help, cols: [{ width: 120 }] }
+      { name: 'Instructions', rows: help, cols: [{ width: 120 }] }
     ]
   });
 }

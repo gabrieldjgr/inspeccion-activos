@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Inspección de Activos</title>
+  <title>Asset Inspection</title>
   <meta name="theme-color" content="#143d6b">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Registro de activos en campo, 100 % offline.">
+  <meta name="description" content="Field asset inspection, 100% offline.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Inspección">
+  <meta name="apple-mobile-web-app-title" content="Inspection">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="css/photos.css">
   <link rel="stylesheet" href="css/audio.css">
@@ -32,21 +32,21 @@
     <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   </svg>
   <header class="topbar">
-    <a class="brand" href="#/" aria-label="Inicio"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#f59e0b"/><path d="M10 9h12v15H10z" fill="none" stroke="#14213d" stroke-width="2.4" stroke-linejoin="round"/><path d="M13 16.5l2.5 2.5L20 13.5" fill="none" stroke="#14213d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-    <a class="proj-chip none" id="proj-chip" href="#/proyectos" aria-label="Proyecto activo (tocar para cambiar)"><span class="pc-txt"><small>Proyecto</small><strong>…</strong></span></a>
-    <button type="button" class="theme-btn" id="theme-btn" aria-label="Cambiar tema"><svg class="ico"><use href="#i-auto"/></svg></button>
+    <a class="brand" href="#/" aria-label="Home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#f59e0b"/><path d="M10 9h12v15H10z" fill="none" stroke="#14213d" stroke-width="2.4" stroke-linejoin="round"/><path d="M13 16.5l2.5 2.5L20 13.5" fill="none" stroke="#14213d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <a class="proj-chip none" id="proj-chip" href="#/proyectos" aria-label="Active project (tap to change)"><span class="pc-txt"><small>Project</small><strong>…</strong></span></a>
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Change theme"><svg class="ico"><use href="#i-auto"/></svg></button>
   </header>
   <div id="banners" aria-live="polite"></div>
-  <nav class="topnav" aria-label="Principal">
-    <a href="#/" data-route=""><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Inicio</a>
-    <a href="#/edificios" data-route="edificios"><svg class="ico" aria-hidden="true"><use href="#i-building"/></svg>Edificios</a>
-    <a href="#/exportar" data-route="exportar"><svg class="ico" aria-hidden="true"><use href="#i-export"/></svg>Exportar</a>
-    <a href="#/ajustes" data-route="ajustes"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg>Ajustes</a>
-    <a href="#/ayuda" data-route="ayuda"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg>Ayuda</a>
+  <nav class="topnav" aria-label="Main">
+    <a href="#/" data-route=""><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Home</a>
+    <a href="#/edificios" data-route="edificios"><svg class="ico" aria-hidden="true"><use href="#i-building"/></svg>Buildings</a>
+    <a href="#/exportar" data-route="exportar"><svg class="ico" aria-hidden="true"><use href="#i-export"/></svg>Export</a>
+    <a href="#/ajustes" data-route="ajustes"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg>Settings</a>
+    <a href="#/ayuda" data-route="ayuda"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg>Help</a>
   </nav>
-  <main id="app" tabindex="-1"><p class="muted pad">Cargando…</p></main>
+  <main id="app" tabindex="-1"><p class="muted pad">Loading…</p></main>
   <dialog id="dlg"></dialog>
-  <noscript><p class="pad">Esta app necesita JavaScript.</p></noscript>
+  <noscript><p class="pad">This app needs JavaScript.</p></noscript>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

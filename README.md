@@ -2,7 +2,7 @@
 
 App web instalable para registrar activos en campo, 100 % offline después de la primera carga. Sitio estático (HTML + CSS + JS, sin build) pensado para GitHub Pages. La especificación completa está en `BRIEF_App_Inspeccion_Activos.md`.
 
-**Estado: v0.3.9 — la lista conserva su posición al volver de un activo; orden configurable de la lista y activos precargados (M&E) además del plan v0.3 completo: F0 (proyectos), F1 (captura rápida), F2 (edificios), F3 (plantilla e importación), F4 (exportación para IA), F5 (reporte PDF) y F6 (pulido, temas y proyecto de prueba).** Sobre la base v0.2 (registro, fotos, audio, exportación ZIP, respaldo) se agregan proyectos, código de valuador, paquete de proyecto y la migración segura de los datos existentes. Verificado en Chromium de escritorio con pruebas automatizadas (migración v1→v2 con datos reales de v0.2.2, fallo simulado a mitad de la migración, aislamiento entre proyectos, paquetes y restauración de respaldos v1/v2). **Sin probar aún en dispositivo real:** cámara, micrófono, compartir y modo avión (ver pruebas manuales abajo).
+**Estado: v0.3.10 — app en inglés y filtros de selección múltiple; la lista conserva su posición al volver de un activo; orden configurable de la lista y activos precargados (M&E) además del plan v0.3 completo: F0 (proyectos), F1 (captura rápida), F2 (edificios), F3 (plantilla e importación), F4 (exportación para IA), F5 (reporte PDF) y F6 (pulido, temas y proyecto de prueba).** Sobre la base v0.2 (registro, fotos, audio, exportación ZIP, respaldo) se agregan proyectos, código de valuador, paquete de proyecto y la migración segura de los datos existentes. Verificado en Chromium de escritorio con pruebas automatizadas (migración v1→v2 con datos reales de v0.2.2, fallo simulado a mitad de la migración, aislamiento entre proyectos, paquetes y restauración de respaldos v1/v2). **Sin probar aún en dispositivo real:** cámara, micrófono, compartir y modo avión (ver pruebas manuales abajo).
 
 ## Estructura
 
@@ -12,7 +12,7 @@ js/    app.js (rutas, ajustes, edificios) · assets.js (formulario, lista, depar
        projects.js (proyectos, paquete de proyecto) · migrate.js (pantalla de migración v1→v2) · camera.js (cámara rápida, beta)
        buildings.js (lista con estados y formulario de edificio) · bldg-schema.js (columnas del Excel, listas, unidades)
        bldg-import.js (plantilla e importación de edificios) · xlsx.js (lector/escritor .xlsx mínimo sobre fflate)
-       ai-export.js (ZIP para IA: estructura, índice, README_IA) · ziputil.js (ZIP, SHA-256) · export.js (pantalla Exportar, respaldo)
+       ai-export.js (ZIP para IA: estructura, índice, README_AI) · ziputil.js (ZIP, SHA-256) · export.js (pantalla Exportar, respaldo)
        report.js (reporte de avance) · pdf.js (generador de PDF mínimo, Helvetica WinAnsi) · demo.js (Proyecto Test)
        asset-import.js (precarga de activos: hoja M&E / plantilla de activos)
        photos.js · audio.js · export.js · db.js (IndexedDB) · csv.js · version.js
@@ -114,6 +114,14 @@ Al abrir un activo desde la lista y volver (botón atrás o *Listo*), la lista q
 En Inicio, el botón **Orden** (debajo de los filtros) permite ordenar por niveles: hasta 4, cada uno con sentido ↑/↓. Campos: Edificio, Piso, Departamento, ID del activo, TIO (precarga), Fecha de registro y Estado de inspección. Predeterminado: **Edificio ↑ · Piso ↓ · Departamento ↑**; *Restablecer* vuelve a él. El orden se guarda en el teléfono.
 - Edificios e IDs en orden natural (B2 antes que B10). Pisos según la lista de pisos (Azotea arriba de todo); **Exterior** y **Toda la planta** siempre al final del edificio; los valores vacíos siempre al final. Empates: por ID.
 
+## Interfaz en inglés y filtros múltiples (v0.3.10)
+
+- Toda la interfaz está en inglés (pantallas, avisos, plantillas de Excel, reporte PDF, ZIP para IA y nombres de archivo: `backup_…zip`, `project_….json`, `progress_….pdf`, `buildings_template_….xlsx`, `assets_template_….xlsx`). La documentación del repositorio sigue en español.
+- Los **datos ya guardados no cambian**: valores de piso (`AZOTEA`, `EXTERIOR`, `TODA LA PLANTA`), etiquetas de foto (`placa`, `general`, `detalle`), código `SIN-EDIF` y las claves de `backup.json`. Solo cambia cómo se muestran (Roof, Outside, Throughout; Plate, General, Detail) y cómo salen en la exportación para IA (`plate`, `detail`).
+- Respaldos, paquetes de proyecto y ZIP de versiones anteriores se siguen importando y restaurando igual. Las notas de activos precargados antes de esta versión conservan su encabezado `[PRECARGA · TIO n]`; los nuevos usan `[PRELOAD · TIO n]`.
+- Exportación para IA: esquema **4** (archivos, carpetas, sufijos y avisos renombrados al inglés; ver *Formato del ZIP*).
+- **Filtros de la lista**: Building, Floor y Department permiten elegir **varios valores** a la vez (diálogo con búsqueda, *All* / *None* y *Apply*). El botón muestra el valor si es uno solo o el número elegido; *✕ Clear* quita todos. Los filtros se conservan al abrir un activo y volver.
+
 ## Formato del CSV de edificios
 
 Exactamente 2 columnas con encabezados `BLDG #` y `BLDG NAME` (mayúsculas/espacios no importan).
@@ -171,28 +179,29 @@ B-05,"Taller de Mantenimiento, Anexo"
 
 ## Formato del ZIP exportado (v0.3 F4, para procesar con IA)
 
-`inspeccion_{proyecto}_{códigoValuador}_{AAAAMMDD-HHmm}_parte{n}de{total}.zip`
+`inspection_{proyecto}_{códigoValuador}_{AAAAMMDD-HHmm}_part{n}of{total}.zip` (desde v0.3.10, esquema 4: nombres en inglés)
 
 ```
-README_IA.md      instrucciones para la IA: qué es, cómo leerlo, IDs, fotos/placas, copias, avisos, unidades
-indice.json       todos los registros de la exportación con rutas a sus archivos y la parte donde está cada uno
-activos.csv       un activo por fila (ID, ubicación, notas, nº fotos/audios, etiquetas, avisos, copia, GPS, carpeta, parte)
-edificios.csv     33 columnas del Excel de levantamiento (unidades del proyecto) + estado, conteos, notas, carpeta, parte
-archivos.csv      un archivo por fila (ruta, parte, dueño, tipo, etiqueta, copia, mime, bytes, fecha)
+README_AI.md      instrucciones para la IA: qué es, cómo leerlo, IDs, fotos/placas, copias, avisos, unidades
+index.json        todos los registros de la exportación con rutas a sus archivos y la parte donde está cada uno
+assets.csv        un activo por fila (ID, ubicación, notas, nº fotos/audios, etiquetas, avisos, copia, GPS, carpeta, parte)
+buildings.csv     33 columnas del Excel de levantamiento (unidades del proyecto) + estado, conteos, notas, carpeta, parte
+files.csv         un archivo por fila (ruta, parte, dueño, tipo, etiqueta, copia, mime, bytes, fecha)
 manifest.json     archivos de ESTA parte con SHA-256 y tamaño
 B1_job-shop/                         una carpeta por edificio: {CÓDIGO}_{nombre}
-  B1_edificio.json  B1_notas.txt  B1_foto_01_general.jpg  B1_audio_01.m4a
-  activos/B1-GA-A001/                una carpeta por activo
-    B1-GA-A001.json  B1-GA-A001_notas.txt  B1-GA-A001_foto_01_placa.jpg  B1-GA-A001_audio_01.m4a
+  B1_building.json  B1_notes.txt  B1_photo_01_general.jpg  B1_audio_01.m4a
+  assets/B1-GA-A001/                 una carpeta por activo
+    B1-GA-A001.json  B1-GA-A001_notes.txt  B1-GA-A001_photo_01_plate.jpg  B1-GA-A001_audio_01.m4a
 ```
 
-- Todo nombre de archivo empieza con el ID de su registro (único aunque se aplane el ZIP). Sufijos de foto: `_placa`, `_general`, `_detalle`, `_copia`.
-- Cada registro trae `warnings`: `sin_foto`, `sin_nota`, `sin_placa`, `copia_sin_fotos_propias`.
-- **Alcance**: *incremental* (lo nuevo o editado desde la última exportación; predeterminado), *completo*, *un edificio* o *rango de fechas*. Los activos borrados por el valuador después de haberse exportado se informan en `indice.json → deleted` en la siguiente exportación.
+- Todo nombre de archivo empieza con el ID de su registro (único aunque se aplane el ZIP). Sufijos de foto: `_plate`, `_general`, `_detail`, `_copy`; capturas de pantalla `_screenshot_NN`.
+- Cada registro trae `warnings`: `no_photo`, `no_note`, `no_plate`, `copy_without_own_photos`, `not_inspected` (precargados).
+- Los valores guardados no se traducen: pisos `AZOTEA` / `EXTERIOR` / `TODA LA PLANTA` (en pantalla: Roof / Outside / Throughout) y el edificio `SIN-EDIF`; `README_AI.md` los explica.
+- **Alcance**: *incremental* (lo nuevo o editado desde la última exportación; predeterminado), *completo*, *un edificio* o *rango de fechas*. Los activos borrados por el valuador después de haberse exportado se informan en `index.json → deleted` en la siguiente exportación.
 - **Partes**: tamaño máximo por destino (20 MB correo, 200 MB, 500 MB, 1 GB WhatsApp/Teams/Drive). Un edificio con sus activos va completo en una parte si cabe; si no, se reparte registro por registro. Cada parte trae el índice completo.
 - Antes de exportar, la pantalla avisa cuántos activos van sin foto, sin nota o sin foto de placa, y cuántos edificios sin foto o sin marcar como inspeccionados (enlaces a la lista filtrada). No bloquea.
 - Compartir: en iPhone el ZIP se comparte directo; en Android, Chrome no permite compartir ZIP desde una app web: *Descargar* y adjuntarlo desde WhatsApp/Teams/Outlook (*Documento → Descargas*) o subirlo en Drive.
-- El respaldo completo (`respaldo_*.zip`) no cambia: se restaura desde Exportar → *Restaurar respaldo*.
+- El respaldo completo (`backup_*.zip`; antes `respaldo_*.zip`, ambos se restauran igual) no cambia de formato: se restaura desde Exportar → *Restaurar respaldo*.
 
 ## Transcribir las notas de voz (escritorio)
 
@@ -212,7 +221,7 @@ La app solo graba los audios. Para transcribirlos en tu PC (Whisper local, espa�
 2. **Tomar foto** abre la cámara nativa; 20 fotos en un activo; zoom sobre una placa de datos legible. **Agregar de galería** con capturas de pantalla.
 3. Con la cámara abierta, forzar el cierre de Chrome: al volver debe existir el borrador.
 4. Grabar 5 audios en modo avión, reiniciar la app y reproducirlos. Cerrar la app grabando: al reabrir debe avisar que recuperó la nota.
-5. Exportar 50 activos con fotos: abrir el ZIP en Windows; `activos.csv` en Excel con acentos correctos; probar *Compartir*.
+5. Exportar 50 activos con fotos: abrir el ZIP en Windows; `assets.csv` en Excel con acentos correctos; probar *Compartir*.
 6. Crear respaldo, borrar datos del sitio y restaurar.
 7. iPhone (Safari 16.4+): mismo flujo; audio sale como `.m4a`.
 
@@ -237,7 +246,7 @@ La app solo graba los audios. Para transcribirlos en tu PC (Whisper local, espa�
 7. Ajustes → Cámara → **Cámara rápida**: tomar 5 fotos seguidas sin salir; probar *Placa* y la linterna; comparar nitidez de una placa contra la cámara del sistema. **Anotar resultado en S21 y en iPhone.**
 8. Ajustes → Pantalla → **Modo sol**: probar al sol, con guantes.
 9. Lista: filtros *Sin foto* / *Copias*, búsqueda por "A001".
-10. Exportar: el ZIP trae `activos/B14-XX-A001_…/foto_01_placa.jpg` y `display_id` en `activos.csv`. Revisar si el audio sale `.m4a` o `.webm` en el S21.
+10. Exportar: el ZIP trae `assets/B14-XX-A001/B14-XX-A001_photo_01_plate.jpg` y `display_id` en `assets.csv`. Revisar si el audio sale `.m4a` o `.webm` en el S21.
 
 ## Pruebas manuales — v0.3 F2 (edificios)
 
@@ -261,8 +270,8 @@ La app solo graba los audios. Para transcribirlos en tu PC (Whisper local, espa�
 ## Pruebas manuales — v0.3 F4 (exportación para IA)
 
 1. Exportar → *Todo el proyecto*: revisar el aviso previo (sin foto / sin nota / sin placa) y tocar un enlace: abre la lista filtrada.
-2. Descargar el ZIP y abrirlo en la PC: carpetas por edificio y activo, nombres con el ID, `README_IA.md`, `indice.json`, CSV abren en Excel con acentos.
-3. Darle el ZIP a la IA (p. ej. Claude) con la instrucción "procesa este levantamiento según README_IA.md" y revisar que identifique placas y copias.
+2. Descargar el ZIP y abrirlo en la PC: carpetas por edificio y activo, nombres con el ID, `README_AI.md`, `index.json`, CSV abren en Excel con acentos.
+3. Darle el ZIP a la IA (p. ej. Claude) con la instrucción "procesa este levantamiento según README_AI.md" y revisar que identifique placas y copias.
 4. Editar un activo y borrar otro ya exportado → *Solo lo nuevo o editado*: el ZIP trae solo el editado y `deleted` con el borrado.
 5. Elegir *20 MB — correo* con muchas fotos: varias partes `parte1deN…`; cada edificio completo en una parte.
 6. Android: *Descargar* y adjuntar desde WhatsApp (Documento → Descargas). iPhone: *Compartir* directo.
@@ -290,4 +299,4 @@ La app solo graba los audios. Para transcribirlos en tu PC (Whisper local, espa�
 3. Abrir un precargado: nota con todos los datos, TIO arriba. Tomar placa, dictar, *Marcar inspeccionado* → *Listo*.
 4. Un activo en SIN-EDIF: reasignar edificio y piso → su ID cambia y conserva el TIO.
 5. Agregar un activo nuevo en un edificio con precargados: recibe `B5-GA-A001`.
-6. Exportar → el ZIP trae `typing_input_order` en `activos.csv`; el reporte PDF muestra la tabla de precarga por edificio.
+6. Exportar → el ZIP trae `typing_input_order` en `assets.csv`; el reporte PDF muestra la tabla de precarga por edificio.

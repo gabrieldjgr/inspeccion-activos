@@ -9,7 +9,7 @@ const MAX_SIDE_ALTA = 3072;
 const Q_ALTA = 0.88;
 const MAX_SIDE_HQ = 4096;
 const Q_HQ = 0.92;
-export const PHOTO_TAGS = { general: 'General', placa: 'Placa', detalle: 'Detalle' };
+export const PHOTO_TAGS = { general: 'General', placa: 'Plate', detalle: 'Detail' };
 const THUMB_SIDE = 300;
 const MAX_SCALE = 8;
 
@@ -64,7 +64,7 @@ async function renderJpeg(bitmap, w, h, quality) {
   c.getContext('2d').drawImage(bitmap, 0, 0, w, h);
   const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', quality));
   c.width = c.height = 0;
-  if (!blob) throw new Error('toBlob devolvió null');
+  if (!blob) throw new Error('toBlob returned null');
   return blob;
 }
 
@@ -130,13 +130,13 @@ async function buildRecords(file, assetId, source, quality, tag = null) {
 
 function errorMessage(err, name) {
   const n = name ? `"${name}": ` : '';
-  if (err && err.code === 'not-image') return `${n}el archivo no es una imagen.`;
-  if (err && err.code === 'decode') return `${n}no se pudo leer la imagen (formato no compatible o archivo dañado).`;
+  if (err && err.code === 'not-image') return `${n}the file is not an image.`;
+  if (err && err.code === 'decode') return `${n}could not read the image (unsupported format or damaged file).`;
   const nm = err && err.name;
   if (nm === 'QuotaExceededError' || (err && /quota/i.test(err.message || ''))) {
-    return `${n}no hay espacio suficiente en el dispositivo. Libere espacio o exporte y borre activos ya enviados.`;
+    return `${n}not enough space on the device. Free up space or export and delete assets already sent.`;
   }
-  return `${n}no se pudo guardar la foto (${(err && (err.message || err.name)) || 'error desconocido'}).`;
+  return `${n}could not save the photo (${(err && (err.message || err.name)) || 'unknown error'}).`;
 }
 
 // ---- Public API ----
@@ -151,15 +151,15 @@ export async function mountPhotos(el, asset, { quality = 'alta', cameraMode = 's
 
   el.textContent = '';
   const root = h('div', { class: 'ph-root' });
-  const camInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr', id: `ph-cam-${assetId}`, 'aria-label': 'Tomar foto' });
-  const galInput = h('input', { type: 'file', accept: 'image/*', multiple: '', class: 'sr', id: `ph-gal-${assetId}`, 'aria-label': 'Agregar fotos de galería' });
+  const camInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr', id: `ph-cam-${assetId}`, 'aria-label': 'Take photo' });
+  const galInput = h('input', { type: 'file', accept: 'image/*', multiple: '', class: 'sr', id: `ph-gal-${assetId}`, 'aria-label': 'Add photos from gallery' });
   let pendingTag = null; // tag for the photo coming back from the system camera
   const systemCamera = (tag) => { pendingTag = tag; camInput.click(); };
   const shoot = (tag) => (cameraMode === 'rapida' ? quickCamera(tag) : systemCamera(tag));
-  const btnCam = h('button', { type: 'button', class: 'btn primary ph-big', onclick: () => shoot(null) }, h('span', { class: 'ph-ico', text: '📷' }), h('span', { text: 'Foto' }));
-  const btnPlate = h('button', { type: 'button', class: 'btn ph-big ph-plate', onclick: () => shoot('placa') }, h('span', { class: 'ph-ico', text: '🔎' }), h('span', { text: 'Placa' }));
-  const btnGal = h('button', { type: 'button', class: 'btn ph-small', text: '🖼 Galería', onclick: () => galInput.click() });
-  const btnSys = h('button', { type: 'button', class: 'btn ph-small', text: 'Cámara del sistema', onclick: () => systemCamera(null) });
+  const btnCam = h('button', { type: 'button', class: 'btn primary ph-big', onclick: () => shoot(null) }, h('span', { class: 'ph-ico', text: '📷' }), h('span', { text: 'Photo' }));
+  const btnPlate = h('button', { type: 'button', class: 'btn ph-big ph-plate', onclick: () => shoot('placa') }, h('span', { class: 'ph-ico', text: '🔎' }), h('span', { text: 'Plate' }));
+  const btnGal = h('button', { type: 'button', class: 'btn ph-small', text: '🖼 Gallery', onclick: () => galInput.click() });
+  const btnSys = h('button', { type: 'button', class: 'btn ph-small', text: 'System camera', onclick: () => systemCamera(null) });
   btnSys.hidden = cameraMode !== 'rapida';
   const actions = h('div', { class: 'ph-actions' }, h('div', { class: 'ph-bigrow' }, btnCam, btnPlate), h('div', { class: 'row ph-smallrow' }, btnGal, btnSys), camInput, galInput);
   const countEl = h('p', { class: 'muted ph-count', 'aria-live': 'polite' });
@@ -170,32 +170,32 @@ export async function mountPhotos(el, asset, { quality = 'alta', cameraMode = 's
   root.append(actions, countEl, statusEl, errBox, grid);
 
   // ---- Viewer ----
-  const dlg = h('dialog', { class: 'ph-viewer', 'aria-label': 'Visor de fotos' });
+  const dlg = h('dialog', { class: 'ph-viewer', 'aria-label': 'Photo viewer' });
   const stage = h('div', { class: 'ph-stage' });
-  const img = h('img', { class: 'ph-img', alt: 'Foto del activo', draggable: 'false' });
+  const img = h('img', { class: 'ph-img', alt: 'Asset photo', draggable: 'false' });
   stage.append(img);
   const vTitle = h('span', { class: 'ph-vtitle' });
-  const btnClose = h('button', { type: 'button', class: 'btn ph-vbtn', text: 'Cerrar', 'aria-label': 'Cerrar visor' });
+  const btnClose = h('button', { type: 'button', class: 'btn ph-vbtn', text: 'Close', 'aria-label': 'Close viewer' });
   const top = h('div', { class: 'ph-vbar ph-vtop' }, vTitle, btnClose);
-  const btnPrev = h('button', { type: 'button', class: 'btn ph-vbtn', text: '‹ Anterior', 'aria-label': 'Foto anterior' });
-  const btnNext = h('button', { type: 'button', class: 'btn ph-vbtn', text: 'Siguiente ›', 'aria-label': 'Foto siguiente' });
-  const btnZoomOut = h('button', { type: 'button', class: 'btn ph-vbtn', text: '−', 'aria-label': 'Alejar' });
-  const btnZoomIn = h('button', { type: 'button', class: 'btn ph-vbtn', text: '+', 'aria-label': 'Acercar' });
-  const btnReset = h('button', { type: 'button', class: 'btn ph-vbtn', text: '1:1', 'aria-label': 'Restablecer zoom' });
-  const btnDel = h('button', { type: 'button', class: 'btn danger ph-vbtn', text: 'Borrar' });
+  const btnPrev = h('button', { type: 'button', class: 'btn ph-vbtn', text: '‹ Previous', 'aria-label': 'Previous photo' });
+  const btnNext = h('button', { type: 'button', class: 'btn ph-vbtn', text: 'Next ›', 'aria-label': 'Next photo' });
+  const btnZoomOut = h('button', { type: 'button', class: 'btn ph-vbtn', text: '−', 'aria-label': 'Zoom out' });
+  const btnZoomIn = h('button', { type: 'button', class: 'btn ph-vbtn', text: '+', 'aria-label': 'Zoom in' });
+  const btnReset = h('button', { type: 'button', class: 'btn ph-vbtn', text: '1:1', 'aria-label': 'Reset zoom' });
+  const btnDel = h('button', { type: 'button', class: 'btn danger ph-vbtn', text: 'Delete' });
   const bottom = h('div', { class: 'ph-vbar ph-vbottom' }, btnPrev, btnZoomOut, btnReset, btnZoomIn, btnNext, btnDel);
-  const tagBar = h('div', { class: 'ph-tagbar', role: 'group', 'aria-label': 'Tipo de foto' });
+  const tagBar = h('div', { class: 'ph-tagbar', role: 'group', 'aria-label': 'Photo type' });
   const tagBtns = {};
-  for (const [k, label] of [...Object.entries(PHOTO_TAGS), ['', 'Sin tipo']]) {
+  for (const [k, label] of [...Object.entries(PHOTO_TAGS), ['', 'No type']]) {
     tagBtns[k] = h('button', { type: 'button', class: 'btn ph-vbtn ph-tag', text: label, onclick: () => setTag(k || null) });
     tagBar.append(tagBtns[k]);
   }
   const vMsg = h('p', { class: 'ph-vmsg', role: 'status' });
   vMsg.hidden = true;
-  const confirmBox = h('div', { class: 'ph-confirm', role: 'alertdialog', 'aria-label': 'Confirmar borrado' });
-  const btnConfirmYes = h('button', { type: 'button', class: 'btn danger', text: 'Sí, borrar' });
-  const btnConfirmNo = h('button', { type: 'button', class: 'btn', text: 'Cancelar' });
-  confirmBox.append(h('p', { text: '¿Borrar esta foto? No se puede deshacer.' }), h('div', { class: 'row' }, btnConfirmNo, btnConfirmYes));
+  const confirmBox = h('div', { class: 'ph-confirm', role: 'alertdialog', 'aria-label': 'Confirm delete' });
+  const btnConfirmYes = h('button', { type: 'button', class: 'btn danger', text: 'Yes, delete' });
+  const btnConfirmNo = h('button', { type: 'button', class: 'btn', text: 'Cancel' });
+  confirmBox.append(h('p', { text: 'Delete this photo? This cannot be undone.' }), h('div', { class: 'row' }, btnConfirmNo, btnConfirmYes));
   confirmBox.hidden = true;
   dlg.append(top, stage, vMsg, tagBar, bottom, confirmBox);
   root.append(dlg);
@@ -310,7 +310,7 @@ export async function mountPhotos(el, asset, { quality = 'alta', cameraMode = 's
       if (!rec || destroyed) return;
       await db.tx('blobs', 'readwrite', (st) => { st.put({ ...rec, tag }); }); // blob record only, never the asset
       it.tag = tag; paintTag(tag); renderGrid(); onChange();
-    } catch (e) { setVMsg('No se pudo cambiar el tipo: ' + (e.message || e.name)); }
+    } catch (e) { setVMsg('Could not change the type: ' + (e.message || e.name)); }
   }
   function hideConfirm() { confirmBox.hidden = true; }
   function setVMsg(text) { vMsg.textContent = text || ''; vMsg.hidden = !text; }
@@ -322,7 +322,7 @@ export async function mountPhotos(el, asset, { quality = 'alta', cameraMode = 's
     const token = ++loadToken;
     hideConfirm(); setVMsg('');
     resetZoom();
-    vTitle.textContent = `Foto ${i + 1} de ${items.length}`;
+    vTitle.textContent = `Photo ${i + 1} of ${items.length}`;
     btnPrev.disabled = i === 0;
     btnNext.disabled = i === items.length - 1;
     // Show the thumbnail instantly while the full image loads.
@@ -331,15 +331,15 @@ export async function mountPhotos(el, asset, { quality = 'alta', cameraMode = 's
     try {
       const rec = await db.get('blobs', blobId('photo', assetId, it.uid));
       if (destroyed || token !== loadToken) return;
-      if (!rec || !rec.blob) { setVMsg('No se encontró la foto original en el dispositivo.'); return; }
+      if (!rec || !rec.blob) { setVMsg('The original photo was not found on the device.'); return; }
       const old = fullUrl;
       fullUrl = URL.createObjectURL(rec.blob);
       img.src = fullUrl;
       if (old) URL.revokeObjectURL(old);
-      vTitle.textContent = `Foto ${i + 1} de ${items.length} · ${rec.width}×${rec.height} · ${fmtBytes(rec.bytes || rec.blob.size)}${rec.copied ? ' · copiada' : ''}`;
+      vTitle.textContent = `Photo ${i + 1} of ${items.length} · ${rec.width}×${rec.height} · ${fmtBytes(rec.bytes || rec.blob.size)}${rec.copied ? ' · copied' : ''}`;
       it.tag = rec.tag || null; paintTag(it.tag);
     } catch (e) {
-      if (!destroyed && token === loadToken) setVMsg('No se pudo cargar la foto grande: ' + (e.message || e.name));
+      if (!destroyed && token === loadToken) setVMsg('Could not load the full-size photo: ' + (e.message || e.name));
     }
   }
   function openViewer(i) {
@@ -374,7 +374,7 @@ export async function mountPhotos(el, asset, { quality = 'alta', cameraMode = 's
       else showPhoto(Math.min(was, items.length - 1));
     } catch (e) {
       hideConfirm();
-      setVMsg('No se pudo borrar la foto: ' + (e.message || e.name));
+      setVMsg('Could not delete the photo: ' + (e.message || e.name));
     } finally {
       btnConfirmYes.disabled = false;
     }
@@ -386,17 +386,17 @@ export async function mountPhotos(el, asset, { quality = 'alta', cameraMode = 's
   function renderGrid() {
     grid.textContent = '';
     items.forEach((it, i) => {
-      const b = h('button', { type: 'button', class: 'ph-thumb', 'aria-label': `Abrir foto ${i + 1} de ${items.length}`, onclick: () => openViewer(i) });
-      const im = h('img', { src: it.url, alt: `Foto ${i + 1}`, loading: 'lazy', draggable: 'false' });
+      const b = h('button', { type: 'button', class: 'ph-thumb', 'aria-label': `Open photo ${i + 1} of ${items.length}`, onclick: () => openViewer(i) });
+      const im = h('img', { src: it.url, alt: `Photo ${i + 1}`, loading: 'lazy', draggable: 'false' });
       b.append(im, h('span', { class: 'ph-num', text: String(i + 1) }));
       if (it.tag) b.append(h('span', { class: 'ph-tagb ph-tag-' + it.tag, text: PHOTO_TAGS[it.tag] || it.tag }));
       grid.append(b);
     });
     countEl.textContent = '';
-    countEl.append(h('span', { text: items.length === 0 ? 'Sin fotos todavía.' : items.length === 1 ? '1 foto' : `${items.length} fotos` }));
+    countEl.append(h('span', { text: items.length === 0 ? 'No photos yet.' : items.length === 1 ? '1 photo' : `${items.length} photos` }));
     // Suggested shots (never mandatory): ticks as tags are present.
     const have = new Set(items.map((x) => x.tag).filter(Boolean));
-    const sug = h('span', { class: 'ph-sug' }, h('span', { text: 'Sugeridas:' }));
+    const sug = h('span', { class: 'ph-sug' }, h('span', { text: 'Suggested:' }));
     for (const [k, label] of Object.entries(PHOTO_TAGS)) sug.append(h('span', { class: 'ph-sugi' + (have.has(k) ? ' on' : ''), text: (have.has(k) ? '✓ ' : '○ ') + label }));
     countEl.append(sug);
   }
@@ -412,7 +412,7 @@ export async function mountPhotos(el, asset, { quality = 'alta', cameraMode = 's
   async function refresh() {
     let recs;
     try { recs = await getMedia(assetId, 'thumb'); }
-    catch (e) { addError('No se pudieron leer las fotos guardadas: ' + (e.message || e.name)); return; }
+    catch (e) { addError('Could not read the saved photos: ' + (e.message || e.name)); return; }
     if (destroyed) return;
     const old = items;
     const tags = await photoTags();
@@ -430,12 +430,12 @@ export async function mountPhotos(el, asset, { quality = 'alta', cameraMode = 's
     for (const msg of errors) {
       errBox.append(h('div', { class: 'ph-error' },
         h('span', { text: msg }),
-        h('button', { type: 'button', class: 'btn ph-dismiss', text: 'Cerrar', 'aria-label': 'Descartar mensaje', onclick: () => { errors.splice(errors.indexOf(msg), 1); renderErrors(); } })));
+        h('button', { type: 'button', class: 'btn ph-dismiss', text: 'Close', 'aria-label': 'Dismiss message', onclick: () => { errors.splice(errors.indexOf(msg), 1); renderErrors(); } })));
     }
   }
   function addError(msg) { errors.push(msg); renderErrors(); }
   function renderStatus(current) {
-    if (current) { statusEl.textContent = `Procesando ${current}/${batchTotal}…`; statusEl.hidden = false; }
+    if (current) { statusEl.textContent = `Processing ${current}/${batchTotal}…`; statusEl.hidden = false; }
     else { statusEl.textContent = ''; statusEl.hidden = true; }
   }
 
@@ -480,7 +480,7 @@ export async function mountPhotos(el, asset, { quality = 'alta', cameraMode = 's
       const { openQuickCamera } = await import('./camera.js');
       await openQuickCamera({ tag, onShot: (file, t) => enqueue([file], 'camera', t) });
     } catch (e) {
-      addError((e && e.message ? e.message : 'No se pudo abrir la cámara rápida.') + ' Se abrirá la cámara del sistema.');
+      addError((e && e.message ? e.message : 'Could not open the quick camera.') + ' The system camera will open instead.');
       systemCamera(tag);
     }
   }
