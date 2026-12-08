@@ -36,41 +36,41 @@ export function buildTemplate({ units = 'imperial', custom = [], buildings = [],
   const depth = Math.max(...all.map((c) => c.values.length));
   const listRows = [all.map((c) => ({ v: c.title, s: 'bold' }))];
   for (let i = 0; i < depth; i++) listRows.push(all.map((c) => c.values[i] ?? null));
-  const names = all.map((c, i) => ({ name: listCols.includes(c) ? 'L_' + c.key.toUpperCase() : c.key, ref: `Listas!$${colName(i)}$2:$${colName(i)}$${Math.max(2, c.values.length + 1)}` }));
+  const names = all.map((c, i) => ({ name: listCols.includes(c) ? 'L_' + c.key.toUpperCase() : c.key, ref: `Lists!$${colName(i)}$2:$${colName(i)}$${Math.max(2, c.values.length + 1)}` }));
 
   const header = FIELDS.map((f) => ({ v: headerFor(f, units), s: 'head' }));
   const rows = [header, ...buildings.map((b) => FIELDS.map((f) => cellValue(f, b, units)))];
   const col = (k) => FIELD[k].col;
   const range = (k) => `${col(k)}2:${col(k)}${MAX_ROWS}`;
   const listName = (k) => 'L_' + k.toUpperCase();
-  const warn = { errorStyle: 'warning', errorTitle: 'Valor fuera de lista', error: 'Este valor no está en la lista. Puedes dejarlo: la app lo agregará a las listas del proyecto al importar.' };
+  const warn = { errorStyle: 'warning', errorTitle: 'Value not in list', error: 'This value is not in the list. You can keep it: the app will add it to the project lists when importing.' };
   const validations = [
     ...['frame', 'ground_floor', 'intermediate_floors', 'walls', 'roof', 'sustainability'].map((k) => ({ sqref: range(k), type: 'list', formula1: listName(k), ...warn })),
-    ...['iso_code', 'fire_protection', 'hvac_category'].map((k) => ({ sqref: range(k), type: 'list', formula1: listName(k), errorStyle: 'stop', errorTitle: 'Valor no válido', error: 'Elige un valor de la lista.' })),
+    ...['iso_code', 'fire_protection', 'hvac_category'].map((k) => ({ sqref: range(k), type: 'list', formula1: listName(k), errorStyle: 'stop', errorTitle: 'Invalid value', error: 'Choose a value from the list.' })),
     { sqref: range('hvac_type'), type: 'list', formula1: `INDIRECT(SUBSTITUTE(${col('hvac_category')}2," ","_"))`, ...warn },
-    { sqref: `${range('plumbing')} ${range('electrical')} ${range('elevators')}`, type: 'list', formula1: 'L_YES_NO', errorStyle: 'stop', errorTitle: 'Valor no válido', error: 'YES o NO' },
-    { sqref: FIELDS.filter((f) => f.type === 'area' || f.type === 'length').map((f) => range(f.key)).join(' '), type: 'decimal', operator: 'greaterThanOrEqual', formula1: '0', errorStyle: 'stop', errorTitle: 'Número', error: 'Escribe un número mayor o igual a 0 (o una fórmula).' },
-    { sqref: range('fire_protection_pct'), type: 'decimal', operator: 'between', formula1: '0', formula2: '1', errorStyle: 'stop', errorTitle: 'Porcentaje', error: 'Entre 0 % y 100 %' }
+    { sqref: `${range('plumbing')} ${range('electrical')} ${range('elevators')}`, type: 'list', formula1: 'L_YES_NO', errorStyle: 'stop', errorTitle: 'Invalid value', error: 'YES or NO' },
+    { sqref: FIELDS.filter((f) => f.type === 'area' || f.type === 'length').map((f) => range(f.key)).join(' '), type: 'decimal', operator: 'greaterThanOrEqual', formula1: '0', errorStyle: 'stop', errorTitle: 'Number', error: 'Enter a number greater than or equal to 0 (or a formula).' },
+    { sqref: range('fire_protection_pct'), type: 'decimal', operator: 'between', formula1: '0', formula2: '1', errorStyle: 'stop', errorTitle: 'Percentage', error: 'Between 0% and 100%' }
   ];
   const sheetMain = {
-    name: 'Edificios', rows, headerHeight: 64, freeze: { row: 1, col: 2 }, autoFilter: `A1:${colName(FIELDS.length - 1)}1`,
+    name: 'Buildings', rows, headerHeight: 64, freeze: { row: 1, col: 2 }, autoFilter: `A1:${colName(FIELDS.length - 1)}1`,
     cols: FIELDS.map((f) => ({ width: WIDTH[f.key] || (f.type === 'list' ? 30 : 14) })), validations
   };
-  const unitTxt = units === 'metric' ? 'metros / metros cuadrados' : 'pies / pies cuadrados';
+  const unitTxt = units === 'metric' ? 'meters / square meters' : 'feet / square feet';
   const help = [
-    [{ v: 'Plantilla de edificios' + (projectName ? ' — ' + projectName : ''), s: 'bold' }],
-    ['1. Llena una fila por edificio en la hoja "Edificios". Puedes copiar y pegar directo desde el archivo fuente (mismo formato y orden de columnas).'],
-    ['2. "AI Bldg #" (código) es obligatorio y no se puede repetir. Lo demás es opcional.'],
-    [`3. Áreas, perímetro y altura en ${unitTxt} (sistema del proyecto). Se aceptan fórmulas (=12*95.5*10.7639); la app lee el valor calculado.`],
-    ['4. % de protección contra incendio como porcentaje (100 %) o fracción (1).'],
-    ['5. HVAC Type depende de HVAC Category (listas como en Aux_List). Valores fuera de lista se aceptan y se agregan a las listas del proyecto.'],
-    ['6. En la app: Edificios → Importar Excel. Verás una vista previa con errores por fila antes de confirmar.'],
+    [{ v: 'Building template' + (projectName ? ' — ' + projectName : ''), s: 'bold' }],
+    ['1. Fill one row per building in the "Buildings" sheet. You can copy and paste straight from the source file (same format and column order).'],
+    ['2. "AI Bldg #" (code) is required and must be unique. Everything else is optional.'],
+    [`3. Areas, perimeter and height in ${unitTxt} (project unit system). Formulas are accepted (=12*95.5*10.7639); the app reads the calculated value.`],
+    ['4. Fire protection % as a percentage (100%) or a fraction (1).'],
+    ['5. HVAC Type depends on HVAC Category (lists as in Aux_List). Values not in the list are accepted and added to the project lists.'],
+    ['6. In the app: Buildings → Import Excel. You will see a preview with errors by row before confirming.'],
     [''],
     [{ v: 'ISO Code', s: 'bold' }],
     ...Object.entries(ISO_HELP).map(([k, v]) => [k, v])
   ];
   return writeXlsx({
-    sheets: [sheetMain, { name: 'Instrucciones', rows: help, cols: [{ width: 110 }, { width: 60 }] }, { name: 'Listas', hidden: true, rows: listRows, cols: all.map(() => ({ width: 40 })) }],
+    sheets: [sheetMain, { name: 'Instructions', rows: help, cols: [{ width: 110 }, { width: 60 }] }, { name: 'Lists', hidden: true, rows: listRows, cols: all.map(() => ({ width: 40 })) }],
     names
   });
 }
@@ -130,13 +130,13 @@ export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial',
   const out = { units: null, unitsFromFile: false, sheet: null, rows: [], errors: [], warnings: [], ignored: [], outOfList: [] };
   let matrix;
   const isXlsx = /\.xlsx$/i.test(fileName) || (bytes[0] === 0x50 && bytes[1] === 0x4b);
-  if (/\.xls$/i.test(fileName) && !isXlsx) { out.errors.push({ line: 0, msg: 'El formato .xls (Excel 97-2003) no se puede leer. Ábrelo en Excel y guárdalo como "Libro de Excel (.xlsx)".' }); return out; }
+  if (/\.xls$/i.test(fileName) && !isXlsx) { out.errors.push({ line: 0, msg: 'The .xls format (Excel 97-2003) cannot be read. Open it in Excel and save it as "Excel Workbook (.xlsx)".' }); return out; }
   if (isXlsx) {
     let wb;
     try { wb = readXlsx(bytes); } catch (e) { out.errors.push({ line: 0, msg: e.message }); return out; }
     const usable = wb.sheets.filter((s) => !excludeSheets.includes(s.name));
     const sheet = usable.find((s) => !s.hidden && findHeader(s.rows)) || usable.find((s) => findHeader(s.rows));
-    if (!sheet) { out.errors.push({ line: 0, msg: 'No se encontró la columna "AI Bldg #" (código) en ninguna hoja. Usa la plantilla o el formato del Excel de levantamiento.' }); return out; }
+    if (!sheet) { out.errors.push({ line: 0, msg: 'Column "AI Bldg #" (code) was not found in any sheet. Use the template or the survey Excel format.' }); return out; }
     out.sheet = sheet.name;
     matrix = sheet.rows;
   } else {
@@ -145,14 +145,14 @@ export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial',
     try { matrix = parseRecords(clean, detectDelimiter(clean)).map((r) => r.map((v) => ({ v }))); } catch (e) { out.errors.push({ line: 0, msg: e.message }); return out; }
   }
   const head = findHeader(matrix);
-  if (!head) { out.errors.push({ line: 0, msg: 'No se encontró la columna "AI Bldg #" (código). Revisa que la primera fila tenga los encabezados.' }); return out; }
+  if (!head) { out.errors.push({ line: 0, msg: 'Column "AI Bldg #" (code) was not found. Check that the first row has the headers.' }); return out; }
   const fileUnits = detectUnits(head.cells.map((c) => c ?? ''));
   out.units = fileUnits || projectUnits;
   out.unitsFromFile = !!fileUnits;
   head.cells.forEach((c, i) => { if (c != null && String(c).trim() && !head.keys[i]) out.ignored.push(String(c).replace(/\s+/g, ' ').trim()); });
   const seenKeys = new Set(); const colOf = {};
   head.keys.forEach((k, i) => { if (k && !seenKeys.has(k)) { seenKeys.add(k); colOf[k] = i; } });
-  if (colOf.name == null) out.warnings.push({ line: head.r + 1, msg: 'No hay columna "Building Name": los edificios se importarán sin nombre.' });
+  if (colOf.name == null) out.warnings.push({ line: head.r + 1, msg: 'No "Building Name" column: buildings will be imported without a name.' });
 
   const customOf = (scope) => custom.filter((c) => c.field === scope).map((c) => c.value);
   const oolMap = new Map();
@@ -166,39 +166,39 @@ export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial',
     const txt = (k) => { const c = cell(k); const v = c && typeof c === 'object' ? c.v : c; return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); };
     if (!row.some((c) => c && (typeof c !== 'object' || (c.v != null && String(c.v).trim() !== '') || c.formulaNoValue || c.error))) continue;
     const code = txt('code');
-    if (!code) { out.errors.push({ line, msg: 'Falta el código (AI Bldg #); la fila no se importa.' }); continue; }
+    if (!code) { out.errors.push({ line, msg: 'Missing code (AI Bldg #); the row is not imported.' }); continue; }
     const ck = norm(code).toUpperCase();
-    if (seenCodes.has(ck)) { out.errors.push({ line, msg: `Código ${code} repetido (ya está en la fila ${seenCodes.get(ck)}); se conserva la primera.` }); continue; }
+    if (seenCodes.has(ck)) { out.errors.push({ line, msg: `Code ${code} repeated (already in row ${seenCodes.get(ck)}); the first one is kept.` }); continue; }
     seenCodes.set(ck, line);
     const fields = {};
     for (const f of FIELDS) {
       if (f.key === 'code' || f.key === 'name' || colOf[f.key] == null) continue;
       const c = cell(f.key);
       if (c && typeof c === 'object' && c.formulaNoValue) { const k = `${f.header.replace(/\s+/g, ' ')}${f.suffix ? ' ' + f.suffix : ''} (${f.col})`; if (!noValue.has(k)) noValue.set(k, []); noValue.get(k).push(line); continue; }
-      if (c && typeof c === 'object' && c.error) { out.warnings.push({ line, msg: `${f.label} (${f.col}): la celda tiene un error de Excel (${c.error}). Celda omitida.` }); continue; }
+      if (c && typeof c === 'object' && c.error) { out.warnings.push({ line, msg: `${f.label} (${f.col}): the cell has an Excel error (${c.error}). Cell skipped.` }); continue; }
       const raw = c && typeof c === 'object' ? c.v : c;
       if (raw == null || String(raw).trim() === '') continue;
       if (f.type === 'area' || f.type === 'length') {
         let n = toNumber(c);
         let expr = null;
         if (Number.isNaN(n)) { try { n = evalExpr(String(raw)); expr = String(raw); } catch (_) { n = NaN; } }
-        if (Number.isNaN(n) || n == null || n < 0) { out.warnings.push({ line, msg: `${f.label} (${f.col}): "${raw}" no es un número válido. Celda omitida.` }); continue; }
+        if (Number.isNaN(n) || n == null || n < 0) { out.warnings.push({ line, msg: `${f.label} (${f.col}): "${raw}" is not a valid number. Cell skipped.` }); continue; }
         if (c?.f) { try { if (Math.abs(evalExpr(c.f) - n) < 0.01) expr = c.f; } catch (_) { /* formula with references: keep only the value */ } }
         fields[f.key] = { value: Math.round(n * 1e6) / 1e6, unit: projectUnit(f.type, out.units), expr };
       } else if (f.type === 'percent') {
         let n = toNumber(c);
         if (typeof raw === 'string' && raw.trim().endsWith('%')) n = toNumber(raw.trim().slice(0, -1)) / 100;
-        if (Number.isNaN(n) || n == null || n < 0 || n > 100) { out.warnings.push({ line, msg: `%: "${raw}" no es un porcentaje válido. Celda omitida.` }); continue; }
+        if (Number.isNaN(n) || n == null || n < 0 || n > 100) { out.warnings.push({ line, msg: `%: "${raw}" is not a valid percentage. Cell skipped.` }); continue; }
         fields[f.key] = Math.round((n <= 1 ? n * 100 : n) * 100) / 100;
       } else if (f.type === 'year') {
         const y = typeof raw === 'number' ? String(Math.round(raw)) : String(raw).replace(/\s+/g, '').replace(/[–—]/g, '-');
         const err = validateYear(y);
-        if (err) out.warnings.push({ line, msg: `Año "${raw}": ${err} Se importa tal cual.` });
+        if (err) out.warnings.push({ line, msg: `Year "${raw}": ${err} Imported as is.` });
         fields[f.key] = y;
       } else if (f.type === 'yesno') {
         const t = norm(raw).trim();
         const v = ['yes', 'y', 'si', 's', 'true', '1'].includes(t) ? 'YES' : ['no', 'n', 'false', '0'].includes(t) ? 'NO' : null;
-        if (!v) { out.warnings.push({ line, msg: `${f.label} (${f.col}): "${raw}" debe ser YES o NO. Celda omitida.` }); continue; }
+        if (!v) { out.warnings.push({ line, msg: `${f.label} (${f.col}): "${raw}" must be YES or NO. Cell skipped.` }); continue; }
         fields[f.key] = v;
       } else if (f.type === 'list') {
         const value = String(raw).replace(/\s+/g, ' ').trim();
@@ -207,7 +207,7 @@ export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial',
         const options = [...base, ...customOf(scope)];
         const hit = listMatch(value, options);
         if (hit) { fields[f.key] = hit; continue; }
-        if (f.closed) { out.warnings.push({ line, msg: `${f.label} (${f.col}): "${value}" no es un valor permitido (${base.join(', ')}). Celda omitida.` }); continue; }
+        if (f.closed) { out.warnings.push({ line, msg: `${f.label} (${f.col}): "${value}" is not an allowed value (${base.join(', ')}). Cell skipped.` }); continue; }
         const up = value.toUpperCase();
         fields[f.key] = up;
         const k = scope + '|' + up;
@@ -222,10 +222,10 @@ export function parseBuildingsFile(bytes, fileName, { projectUnits = 'imperial',
     out.rows.push({ line, code, name: txt('name'), fields, notes: colOf.notes != null ? String((cell('notes') && typeof cell('notes') === 'object' ? cell('notes').v : cell('notes')) ?? '').trim() : '' });
   }
   out.outOfList = [...oolMap.values()];
-  const listed = (ls) => (ls.length > 6 ? `${ls.slice(0, 6).join(', ')} y ${ls.length - 6} más` : ls.join(', '));
-  for (const [k, ls] of noValue) out.warnings.push({ line: 0, msg: `${k}: ${ls.length} celda(s) con fórmula sin valor calculado (filas ${listed(ls)}); se omiten. Si necesitas esos valores, abre y guarda el archivo en Excel antes de importar.` });
-  if (placeholders) out.warnings.push({ line: 0, msg: `${placeholders} fila(s) solo con código y sin datos (renglones vacíos de la plantilla): no se importan.` });
-  if (!out.rows.length && !out.errors.length) out.errors.push({ line: 0, msg: 'El archivo no tiene filas de edificios debajo de los encabezados.' });
+  const listed = (ls) => (ls.length > 6 ? `${ls.slice(0, 6).join(', ')} and ${ls.length - 6} more` : ls.join(', '));
+  for (const [k, ls] of noValue) out.warnings.push({ line: 0, msg: `${k}: ${ls.length} cell(s) with a formula and no calculated value (rows ${listed(ls)}); skipped. If you need those values, open and save the file in Excel before importing.` });
+  if (placeholders) out.warnings.push({ line: 0, msg: `${placeholders} row(s) with only a code and no data (empty template rows): not imported.` });
+  if (!out.rows.length && !out.errors.length) out.errors.push({ line: 0, msg: 'The file has no building rows below the headers.' });
   return out;
 }
 

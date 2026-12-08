@@ -1,10 +1,10 @@
 // AI-oriented export (v0.3 F4). One predictable layout, one index that links every record to its files,
 // a README for the AI that processes it, SHA-256 per file and parts that keep buildings whole.
 //
-// {B1}_{building-slug}/B1_edificio.json · B1_foto_01_general.jpg · B1_audio_01.m4a · B1_notas.txt
-// {B1}_{building-slug}/activos/B1-GA-A001/B1-GA-A001.json · B1-GA-A001_foto_01_placa.jpg · …_audio_01.m4a · …_notas.txt
-// indice.json (all records of the export, with paths and part numbers) · activos.csv · edificios.csv · archivos.csv
-// manifest.json (this part: files with sha256 and bytes) · README_IA.md
+// {B1}_{building-slug}/B1_building.json · B1_photo_01_general.jpg · B1_audio_01.m4a · B1_notes.txt
+// {B1}_{building-slug}/assets/B1-GA-A001/B1-GA-A001.json · B1-GA-A001_photo_01_plate.jpg · …_audio_01.m4a · …_notes.txt
+// index.json (all records of the export, with paths and part numbers) · assets.csv · buildings.csv · files.csv
+// manifest.json (this part: files with sha256 and bytes) · README_AI.md
 import * as db from './db.js';
 import { APP_VERSION } from './version.js';
 import { csvEscape } from './csv.js';
@@ -13,7 +13,7 @@ import { projectSlug } from './projects.js';
 import { FIELDS, DATA_FIELDS, headerFor, measureIn, buildingStatus, projectUnit } from './bldg-schema.js';
 import { createZipWriter, fileStamp, partitionBySize, extOf, readBlobBytes, sha256Hex } from './ziputil.js';
 
-export const EXPORT_SCHEMA_VERSION = 3; // 3: preloaded assets (typing_input_order, preloaded, inspected_at, prelist)
+export const EXPORT_SCHEMA_VERSION = 4; // 4: English file names, tags and warnings // 3: preloaded assets (typing_input_order, preloaded, inspected_at, prelist)
 const RECORD_OVERHEAD = 6144; // bytes of json/txt per record for part planning
 
 // ---------------------------------------------------------------- pure helpers (Node-testable)
@@ -25,21 +25,25 @@ export const buildingFolder = (code, name) => { const s = slug(name, 40); return
 export function namesFor(prefix, photos, audios) {
   let f = 0; let c = 0; let a = 0;
   const num = (n) => String(n).padStart(2, '0');
-  const sfx = (m) => `${m.tag ? '_' + String(m.tag).replace(/[^\w]/g, '') : ''}${m.copied ? '_copia' : ''}`;
+  const sfx = (m) => `${m.tag ? '_' + exportTag(m.tag) : ''}${m.copied ? '_copy' : ''}`;
   return {
-    photoNames: photos.map((p) => (p.source === 'gallery' && p.is_screenshot ? `${prefix}_captura_${num(++c)}${sfx(p)}.${extOf(p, 'png')}` : `${prefix}_foto_${num(++f)}${sfx(p)}.${extOf(p, 'jpg')}`)),
+    photoNames: photos.map((p) => (p.source === 'gallery' && p.is_screenshot ? `${prefix}_screenshot_${num(++c)}${sfx(p)}.${extOf(p, 'png')}` : `${prefix}_photo_${num(++f)}${sfx(p)}.${extOf(p, 'jpg')}`)),
     audioNames: audios.map((x) => `${prefix}_audio_${num(++a)}${sfx(x)}.${extOf(x, 'webm')}`)
   };
 }
 
+// Photo tags are stored in Spanish (data); the export uses English words.
+const TAG_EN = { placa: 'plate', general: 'general', detalle: 'detail' };
+export const exportTag = (t) => (t ? TAG_EN[t] || String(t).replace(/[^\w]/g, '') : null);
+
 // Quality flags for the AI and for the pre-export alert.
 export function assetWarnings(a, photos, audios) {
   const w = [];
-  if (!photos.length) w.push('sin_foto');
-  if (!String(a.notes || '').trim() && !audios.length) w.push('sin_nota');
-  if (photos.length && !photos.some((p) => p.tag === 'placa')) w.push('sin_placa');
-  if (a.copied_from && !photos.some((p) => !p.copied)) w.push('copia_sin_fotos_propias');
-  if (a.preloaded && !a.inspected_at) w.push('no_inspeccionado');
+  if (!photos.length) w.push('no_photo');
+  if (!String(a.notes || '').trim() && !audios.length) w.push('no_note');
+  if (photos.length && !photos.some((p) => p.tag === 'placa')) w.push('no_plate');
+  if (a.copied_from && !photos.some((p) => !p.copied)) w.push('copy_without_own_photos');
+  if (a.preloaded && !a.inspected_at) w.push('not_inspected');
   return w;
 }
 
@@ -81,7 +85,7 @@ function buildingInScope(b, c, scope) {
   }
 }
 
-export const partFileName = (projectSlugTxt, who, stamp, n, total) => `inspeccion_${projectSlugTxt}_${who}_${stamp}_parte${n}de${total}.zip`;
+export const partFileName = (projectSlugTxt, who, stamp, n, total) => `inspection_${projectSlugTxt}_${who}_${stamp}_part${n}of${total}.zip`;
 
 // ---------------------------------------------------------------- tombstones (records deleted after export)
 const tombKey = (pid) => `tombstones|${pid}`;
@@ -139,65 +143,68 @@ export async function reviewExport(project, scope) {
 export function readmeIA({ project, units, mode, exportedAt, totalParts, counts }) {
   const area = units === 'metric' ? 'm²' : 'ft²';
   const len = units === 'metric' ? 'm' : 'ft';
-  return `# Levantamiento de campo — instrucciones para la IA que procesa este ZIP
+  return `# Field survey — instructions for the AI that processes this ZIP
 
-Proyecto: **${project.name}**${project.client ? ` · Cliente: ${project.client}` : ''}${project.site ? ` · Planta: ${project.site}` : ''}
-Exportado: ${exportedAt} · App: Inspección de Activos ${APP_VERSION} · Esquema: ${EXPORT_SCHEMA_VERSION}
-Modo: **${mode === 'incremental' ? 'incremental (solo lo nuevo o editado desde la exportación anterior)' : 'completo'}** · Partes: ${totalParts}
-Contenido: ${counts.assets} activos, ${counts.buildings} edificios con datos de campo, ${counts.files} archivos.
+Project: **${project.name}**${project.client ? ` · Client: ${project.client}` : ''}${project.site ? ` · Site: ${project.site}` : ''}
+Exported: ${exportedAt} · App: Asset Inspection ${APP_VERSION} · Schema: ${EXPORT_SCHEMA_VERSION}
+Mode: **${mode === 'incremental' ? 'incremental (only what is new or edited since the previous export)' : 'full'}** · Parts: ${totalParts}
+Content: ${counts.assets} assets, ${counts.buildings} buildings with field data, ${counts.files} files.
 
-## Qué es
-Un valuador (MRICS) recorrió una planta industrial y capturó **evidencia en bruto**: fotos (vistas generales, placas de identificación, detalles), notas de voz y notas de texto, organizadas por **proyecto → edificio → activo**, con piso y departamento. Los activos (maquinaria y equipo) **no** traen datos técnicos estructurados: tu trabajo es extraerlos de la evidencia. Los edificios sí traen datos estructurados (formato del Excel de levantamiento), que puedes completar con la evidencia.
+## What it is
+An appraiser (MRICS) walked an industrial plant and captured **raw evidence**: photos (overall views, nameplates, details), voice notes and text notes, organized by **project → building → asset**, with floor and department. Assets (machinery and equipment) do **not** come with structured technical data: your job is to extract it from the evidence. Buildings do come with structured data (survey Excel format), which you can complete with the evidence.
 
-## Cómo leerlo
-1. Empieza por **\`indice.json\`**: tiene todos los registros de esta exportación con la ruta (relativa a la raíz del ZIP) de cada archivo y la parte del ZIP donde está (\`part\`). No necesitas recorrer carpetas.
-2. Las mismas tablas en CSV (UTF-8 con BOM): \`activos.csv\`, \`edificios.csv\` (33 columnas idénticas al Excel de levantamiento + columnas de la app), \`archivos.csv\` (un archivo por fila).
-3. \`manifest.json\` lista los archivos de **esta parte** con su SHA-256 y tamaño para verificar integridad.
-4. Si hay varias partes, cada una trae el índice completo; junta las carpetas de todas las partes (no se repiten archivos).
+## How to read it
+1. Start with **\`index.json\`**: it has every record of this export with the path (relative to the ZIP root) of each file and the ZIP part it is in (\`part\`). You do not need to walk folders.
+2. The same tables as CSV (UTF-8 with BOM): \`assets.csv\`, \`buildings.csv\` (33 columns identical to the survey Excel + app columns), \`files.csv\` (one file per row).
+3. \`manifest.json\` lists the files of **this part** with their SHA-256 and size to check integrity.
+4. If there are several parts, each one carries the full index; merge the folders of all parts (files are not repeated).
 
-## Identificadores
-- Activo: \`display_id\` = \`{EDIFICIO}-{VALUADOR}-A{NNN}\` (p. ej. \`B1-GA-A001\`). Es único en el proyecto aunque varios valuadores trabajen a la vez (cada uno tiene su código). \`id\` es un UUID estable: úsalo para cruzar exportaciones.
-- \`previous_display_ids\`: IDs que tuvo el activo antes de cambiarlo de edificio (antes de exportarse).
-- \`moved_from_building_code\`: el activo cambió de edificio después de exportarse; conserva su ID original.
-- Edificio: \`code\` (AI Bldg #, p. ej. B1) e \`id\` (UUID).
-- Todos los nombres de archivo empiezan con el ID de su registro: siguen siendo únicos si se aplana el ZIP.
+## Identifiers
+- Asset: \`display_id\` = \`{BUILDING}-{APPRAISER}-A{NNN}\` (e.g. \`B1-GA-A001\`), or \`{BUILDING}-P{TIO}\` for preloaded assets (e.g. \`B1-P004\`). It is unique in the project even when several appraisers work at the same time (each has their own code). \`id\` is a stable UUID: use it to match exports.
+- \`previous_display_ids\`: IDs the asset had before it was moved to another building (before being exported).
+- \`moved_from_building_code\`: the asset changed building after being exported; it keeps its original ID.
+- Building: \`code\` (AI Bldg #, e.g. B1) and \`id\` (UUID).
+- Every file name starts with the ID of its record: names stay unique if the ZIP is flattened.
 
-## Fotos
-- JPEG (las capturas de pantalla, PNG). Lado largo 3072 px; las marcadas **placa** se guardan a resolución completa para leer texto pequeño.
-- \`tag\` / sufijo del nombre: \`placa\` (placa de identificación: marca, modelo, número de serie, capacidad, año, voltaje…), \`general\` (vista general), \`detalle\`; sin sufijo = sin clasificar (puede ser cualquiera).
-- \`copied: true\` / sufijo \`_copia\`: foto copiada de otro activo similar; **no es evidencia de este equipo** (no tomes de ahí serie ni placa).
+## Photos
+- JPEG (screenshots: PNG). Long side 3072 px; photos tagged **plate** are kept at full resolution to read small text.
+- \`tag\` / name suffix: \`plate\` (nameplate: make, model, serial number, capacity, year, voltage…), \`general\` (overall view), \`detail\`; no suffix = unclassified (can be any of them).
+- \`copied: true\` / suffix \`_copy\`: photo copied from another similar asset; **it is not evidence of this unit** (do not take serial or plate data from it).
 
-## Notas de voz
-- \`.m4a\` (AAC) o \`.webm\` (Opus), en **español**, grabadas en planta (puede haber ruido). \`duration_s\` en segundos. Transcríbelas; suelen describir el equipo, su estado y datos que no se ven en las fotos.
+## Voice notes
+- \`.m4a\` (AAC) or \`.webm\` (Opus), recorded on the plant floor (there may be noise), in the appraiser's language (usually Spanish or English). \`duration_s\` in seconds. Transcribe them; they usually describe the equipment, its condition and data not visible in the photos.
 
-## Notas de texto
-- Campo \`notes\` y archivo \`*_notas.txt\` (UTF-8). Escritas rápido en campo: abreviaturas y errores de dedo son normales.
+## Text notes
+- Field \`notes\` and file \`*_notes.txt\` (UTF-8). Typed quickly in the field: abbreviations and typos are normal.
 
-## Activos copiados
-- \`copied_from\` = ID del activo original. El valuador indicó que es un equipo **similar** (otro edificio/departamento). Usa el original como referencia, pero los datos propios (serie, placa, estado) deben salir solo de la evidencia del activo copiado. \`copia_sin_fotos_propias\` en \`warnings\` = no hay fotos propias.
+## Copied assets
+- \`copied_from\` = ID of the original asset. The appraiser said it is **similar** equipment (another building/department). Use the original as a reference, but the asset's own data (serial, plate, condition) must come only from its own evidence. \`copy_without_own_photos\` in \`warnings\` = it has no photos of its own.
 
-## Activos precargados (lista previa)
-- \`preloaded: true\`: el activo vino de una lista previa (p. ej. la hoja M&E del costing template) y el valuador lo verificó en sitio si \`inspected_at\` tiene fecha. \`no_inspeccionado\` en \`warnings\` = no se verificó: trátalo como dato de gabinete, no confirmado.
-- \`typing_input_order\` (TIO): número de la fila en la lista original. **Úsalo para cruzar** el resultado con la columna *Typing Input Order* del Excel de costeo.
-- \`prelist\`: los campos originales de la fila (make, model, serial, year, size, condition, field_notes, …). La nota (\`notes\`) empieza con esos mismos datos concatenados (línea \`[PRECARGA · TIO n]\`) y luego lo que el valuador agregó en sitio. Si las fotos o la voz contradicen la lista, **prevalece la evidencia de campo**.
-- Los activos sin \`preloaded\` se registraron directamente en campo (no estaban en la lista).
+## Preloaded assets (prior list)
+- \`preloaded: true\`: the asset came from a prior list (e.g. the M&E sheet of the costing template) and the appraiser verified it on site if \`inspected_at\` has a date. \`not_inspected\` in \`warnings\` = not verified: treat it as desk data, not confirmed.
+- \`typing_input_order\` (TIO): row number in the original list. **Use it to match** the result with the *Typing Input Order* column of the costing Excel.
+- \`prelist\`: the original fields of the row (make, model, serial, year, size, condition, field_notes, …). The note (\`notes\`) starts with those same data concatenated (line \`[PRELOAD · TIO n]\`, or \`[PRECARGA · TIO n]\` in older imports) followed by what the appraiser added on site. If photos or voice contradict the list, **the field evidence prevails**.
+- Assets without \`preloaded\` were recorded directly in the field (they were not in the list).
 
-## Avisos por registro (\`warnings\`)
-\`sin_foto\`, \`sin_nota\` (ni texto ni voz), \`sin_placa\` (hay fotos pero ninguna marcada como placa: búscala entre las no clasificadas), \`copia_sin_fotos_propias\`, \`no_inspeccionado\` (precargado sin verificar). Repórtalos al valuador si impiden completar el inventario.
+## Warnings per record (\`warnings\`)
+\`no_photo\`, \`no_note\` (no text and no voice), \`no_plate\` (there are photos but none tagged as plate: look for it among the unclassified ones), \`copy_without_own_photos\`, \`not_inspected\` (preloaded, not verified). Report them to the appraiser if they prevent completing the inventory.
 
-## Edificios
-- \`fields\`: columnas del Excel en unidades del proyecto (**${area}** para áreas, **${len}** para longitudes); \`fire_protection_pct\` como fracción (1 = 100 %). Vacío = no capturado (\`null\`), no "cero".
-- \`measures\`: valor tal como se capturó (unidad original y la **operación**, p. ej. \`45.5*10.5 + 85*108.5\` en m²) y su conversión.
-- Columnas "Rounded" y "Total": normalmente vienen de la precarga u oficina.
-- \`status\`: pending (nada capturado en campo), in_progress, inspected (el valuador lo marcó; tiene al menos una foto).
-- Los campos vacíos pueden completarse con las fotos, audios y notas del edificio.
+## Buildings
+- \`fields\`: Excel columns in project units (**${area}** for areas, **${len}** for lengths); \`fire_protection_pct\` as a fraction (1 = 100%). Empty = not captured (\`null\`), not "zero".
+- \`measures\`: the value as captured (original unit and the **expression**, e.g. \`45.5*10.5 + 85*108.5\` in m²) and its conversion.
+- "Rounded" and "Total" columns: usually come from the preload or the office.
+- \`status\`: pending (nothing captured in the field), in_progress, inspected (the appraiser marked it; it has at least one photo).
+- Empty fields can be completed with the building's photos, audio and notes.
 
-## Exportaciones incrementales y borrados
-- En modo incremental vienen solo registros nuevos o editados (\`updated_at\` posterior a la exportación anterior). Un registro con el mismo \`id\` reemplaza al anterior.
-- \`deleted\` en \`indice.json\`: registros que el valuador borró después de haberlos exportado; elimínalos de tu inventario.
+## Floors
+- Floor values are as stored in the app: numbers, \`MEZZANINE n\`, \`BASEMENT n\`, \`AZOTEA\` (= roof), \`EXTERIOR\` (= outside / yard), \`TODA LA PLANTA\` (= throughout the plant).
 
-## Fechas y ubicación
-- Fechas ISO 8601 con zona horaria local del teléfono. \`gps\` (lat, lon, precisión en m) si el valuador lo activó; \`null\` si no.
+## Incremental exports and deletions
+- In incremental mode only new or edited records are included (\`updated_at\` later than the previous export). A record with the same \`id\` replaces the previous one.
+- \`deleted\` in \`index.json\`: records the appraiser deleted after exporting them; remove them from your inventory.
+
+## Dates and location
+- ISO 8601 dates with the phone's local time zone. \`gps\` (lat, lon, accuracy in m) if the appraiser enabled it; \`null\` otherwise.
 `;
 }
 
@@ -211,7 +218,7 @@ export async function exportForAI(h, opts) {
   const mode = scope.type === 'pending' ? 'incremental' : scope.type === 'all' ? 'full' : scope.type;
   const [allAssets, buildings, media, inspector] = await Promise.all([getSavedAssets(pid), db.getByProject('buildings', pid), mediaIndex(), db.getSetting('inspector', '')]);
   buildings.sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }));
-  const assets = filterAssets(allAssets, scope).sort((a, b) => String(a.building_code).localeCompare(String(b.building_code), 'es', { numeric: true }) || String(a.display_id || '').localeCompare(String(b.display_id || ''), 'es', { numeric: true }) || String(a.created_at).localeCompare(String(b.created_at)));
+  const assets = filterAssets(allAssets, scope).sort((a, b) => String(a.building_code).localeCompare(String(b.building_code), 'en', { numeric: true }) || String(a.display_id || '').localeCompare(String(b.display_id || ''), 'es', { numeric: true }) || String(a.created_at).localeCompare(String(b.created_at)));
   const tombs = await pendingTombstones(pid, mode === 'full');
   const bById = new Map(buildings.map((b) => [b.id, b]));
   const bByKey = new Map(buildings.map((b) => [b.code_key, b]));
@@ -228,7 +235,7 @@ export async function exportForAI(h, opts) {
   const totalSteps = buildings.length + assets.length;
   let step = 0;
   for (const b of buildings) {
-    onProgress?.(step++, totalSteps, 'Preparando…');
+    onProgress?.(step++, totalSteps, 'Preparing…');
     const c = countsOf(media, b.id);
     if (!buildingInScope(b, c, scope)) continue;
     const [photos, audios] = await Promise.all([getMedia(b.id, 'photo'), getMedia(b.id, 'audio')]);
@@ -236,7 +243,7 @@ export async function exportForAI(h, opts) {
     g.buildingItem = { kind: 'building', b, photos, audios, names: namesFor(safeName(b.code), photos, audios), status: buildingStatus(b, c) };
   }
   for (const a of assets) {
-    onProgress?.(step++, totalSteps, 'Preparando…');
+    onProgress?.(step++, totalSteps, 'Preparing…');
     const b = buildingOf(a);
     const g = groupFor(b ? b.id : 'code:' + db.normKey(a.building_code), b, b ? b.code : a.building_code, b ? b.name : a.building_name);
     const [photos, audios] = await Promise.all([getMedia(a.id, 'photo'), getMedia(a.id, 'audio')]);
@@ -250,7 +257,7 @@ export async function exportForAI(h, opts) {
   const itemSize = (it) => RECORD_OVERHEAD + it.photos.reduce((s, p) => s + (p.blob?.size || 0), 0) + it.audios.reduce((s, x) => s + (x.blob?.size || 0), 0);
   for (const g of groupList) {
     if (g.buildingItem) { const it = g.buildingItem; it.dir = `${g.folder}/`; it.size = itemSize(it); }
-    for (const it of g.assetItems) { it.dir = `${g.folder}/activos/${it.label}/`; it.size = itemSize(it); }
+    for (const it of g.assetItems) { it.dir = `${g.folder}/assets/${it.label}/`; it.size = itemSize(it); }
   }
   // ---- parts: whole buildings when they fit, otherwise split that building record by record
   const units_ = [];
@@ -267,7 +274,7 @@ export async function exportForAI(h, opts) {
   const fileRows = [];
   const fileEntry = (it, kind, rec, name, ownerType, ownerId, ownerLabel) => {
     const path = it.dir + name;
-    fileRows.push({ path, part: it.part, owner_type: ownerType, owner_id: ownerId, owner_label: ownerLabel, kind, tag: rec.tag || '', copied: !!rec.copied, mime_type: rec.mime_type || '', bytes: rec.bytes ?? rec.blob?.size ?? '', captured_at: rec.captured_at || rec.recorded_at || '' });
+    fileRows.push({ path, part: it.part, owner_type: ownerType, owner_id: ownerId, owner_label: ownerLabel, kind, tag: exportTag(rec.tag) || '', copied: !!rec.copied, mime_type: rec.mime_type || '', bytes: rec.bytes ?? rec.blob?.size ?? '', captured_at: rec.captured_at || rec.recorded_at || '' });
     return path;
   };
   const indexBuildings = [];
@@ -285,8 +292,8 @@ export async function exportForAI(h, opts) {
       type: 'building', schema_version: EXPORT_SCHEMA_VERSION, id: b.id, code: b.code, name: b.name, folder: g.folder + '/', part: it.part,
       status: it.status, inspected_at: b.inspected_at || null, source: b.source || null, created_by: b.created_by || null,
       created_at: b.created_at || null, updated_at: b.updated_at || null, units, fields, measures,
-      notes: b.notes || '', notes_file: it.dir + `${safeName(b.code)}_notas.txt`, json_file: it.dir + `${safeName(b.code)}_edificio.json`, n_assets: nAssetsOf(b),
-      photos: it.photos.map((p, i) => ({ path: fileEntry(it, 'photo', p, it.names.photoNames[i], 'building', b.id, b.code), tag: p.tag || null, width: p.width ?? null, height: p.height ?? null, captured_at: p.captured_at ?? null })),
+      notes: b.notes || '', notes_file: it.dir + `${safeName(b.code)}_notes.txt`, json_file: it.dir + `${safeName(b.code)}_building.json`, n_assets: nAssetsOf(b),
+      photos: it.photos.map((p, i) => ({ path: fileEntry(it, 'photo', p, it.names.photoNames[i], 'building', b.id, b.code), tag: exportTag(p.tag), width: p.width ?? null, height: p.height ?? null, captured_at: p.captured_at ?? null })),
       audios: it.audios.map((x, i) => ({ path: fileEntry(it, 'audio', x, it.names.audioNames[i], 'building', b.id, b.code), mime_type: x.mime_type ?? null, duration_s: x.duration_s ?? null, recorded_at: x.recorded_at ?? null }))
     };
     indexBuildings.push(it.doc);
@@ -298,7 +305,7 @@ export async function exportForAI(h, opts) {
       it.doc = {
         type: 'asset', schema_version: EXPORT_SCHEMA_VERSION, display_id: a.display_id || null, id: a.id, part: it.part, folder: it.dir,
         building_id: g.b ? g.b.id : null, building_code: a.building_code || '', building_name: a.building_name || '', floor: a.floor || '', department: a.department || '',
-        notes: a.notes || '', notes_file: it.dir + `${it.label}_notas.txt`, json_file: it.dir + `${it.label}.json`,
+        notes: a.notes || '', notes_file: it.dir + `${it.label}_notes.txt`, json_file: it.dir + `${it.label}.json`,
         inspector: a.inspector || '', device_id: a.device_id || null, created_at: a.created_at, updated_at: a.updated_at,
         gps: a.gps && a.gps.lat != null ? a.gps : null,
         copied_from: a.copied_from ? a.copied_from.display_id || a.copied_from.id : null,
@@ -306,7 +313,7 @@ export async function exportForAI(h, opts) {
         warnings: it.warnings,
         preloaded: !!a.preloaded, typing_input_order: a.typing_input_order ?? null, inspected_at: a.preloaded ? a.inspected_at || null : a.created_at,
         prelist: a.prelist || null,
-        photos: it.photos.map((p, i) => ({ path: fileEntry(it, 'photo', p, it.names.photoNames[i], 'asset', a.id, it.label), tag: p.tag || null, copied: !!p.copied, source: p.source || 'camera', width: p.width ?? null, height: p.height ?? null, captured_at: p.captured_at ?? null })),
+        photos: it.photos.map((p, i) => ({ path: fileEntry(it, 'photo', p, it.names.photoNames[i], 'asset', a.id, it.label), tag: exportTag(p.tag), copied: !!p.copied, source: p.source || 'camera', width: p.width ?? null, height: p.height ?? null, captured_at: p.captured_at ?? null })),
         audios: it.audios.map((x, i) => ({ path: fileEntry(it, 'audio', x, it.names.audioNames[i], 'asset', a.id, it.label), copied: !!x.copied, mime_type: x.mime_type ?? null, duration_s: x.duration_s ?? null, recorded_at: x.recorded_at ?? null }))
       };
       indexAssets.push(it.doc);
@@ -314,7 +321,7 @@ export async function exportForAI(h, opts) {
   }
   const projectInfo = { id: project.id, name: project.name, client: project.client || '', site: project.site || '', units };
   const index = {
-    schema_version: EXPORT_SCHEMA_VERSION, generated_by: `Inspección de Activos ${APP_VERSION}`, exported_at: exportedAt, mode, scope,
+    schema_version: EXPORT_SCHEMA_VERSION, generated_by: `Asset Inspection ${APP_VERSION}`, exported_at: exportedAt, mode, scope,
     project: projectInfo, valuer_code: project.valuer_code || null, inspector, device_id: h.state.deviceId, total_parts: totalParts,
     counts: { assets: indexAssets.length, buildings: indexBuildings.length, files: fileRows.length, deleted: tombs.length },
     buildings: indexBuildings, assets: indexAssets,
@@ -336,7 +343,7 @@ export async function exportForAI(h, opts) {
 
   // ---- write parts
   const stamp = fileStamp(new Date());
-  const who = project.valuer_code || String(h.state.deviceId || 'sin-id').slice(0, 8);
+  const who = project.valuer_code || String(h.state.deviceId || 'no-id').slice(0, 8);
   let done = 0;
   const totalItems = parts.reduce((s, p) => s + p.length, 0);
   for (let p = 0; p < totalParts; p++) {
@@ -344,24 +351,24 @@ export async function exportForAI(h, opts) {
     const manifestFiles = [];
     const addText = async (name, text) => { const u8 = new TextEncoder().encode(text); w.addText(name, text); manifestFiles.push({ path: name, bytes: u8.length, sha256: await sha256Hex(u8) }); };
     const addBin = async (name, u8) => { w.addStored(name, u8); manifestFiles.push({ path: name, bytes: u8.length, sha256: await sha256Hex(u8) }); };
-    await addText('README_IA.md', readme);
-    await addText('indice.json', indexJson);
-    await addText('activos.csv', assetsCsv);
-    await addText('edificios.csv', buildingsCsv);
-    await addText('archivos.csv', filesCsv);
+    await addText('README_AI.md', readme);
+    await addText('index.json', indexJson);
+    await addText('assets.csv', assetsCsv);
+    await addText('buildings.csv', buildingsCsv);
+    await addText('files.csv', filesCsv);
     const marksA = []; const marksB = [];
     for (const it of parts[p]) {
-      onProgress?.(done, totalItems, `Parte ${p + 1} de ${totalParts}`);
+      onProgress?.(done, totalItems, `Part ${p + 1} of ${totalParts}`);
       await addText(it.doc.json_file, JSON.stringify(it.doc, null, 2));
       await addText(it.doc.notes_file, notesText(it.kind === 'building' ? it.b.notes : it.a.notes));
       for (let i = 0; i < it.photos.length; i++) await addBin(it.doc.photos[i].path, await readBlobBytes(it.photos[i]));
       for (let i = 0; i < it.audios.length; i++) await addBin(it.doc.audios[i].path, await readBlobBytes(it.audios[i]));
       if (it.kind === 'building') marksB.push({ id: it.b.id, updated_at: it.b.updated_at }); else marksA.push({ id: it.a.id, updated_at: it.a.updated_at });
       done++;
-      onProgress?.(done, totalItems, `Parte ${p + 1} de ${totalParts}`);
+      onProgress?.(done, totalItems, `Part ${p + 1} of ${totalParts}`);
     }
     w.addText('manifest.json', JSON.stringify({
-      schema_version: EXPORT_SCHEMA_VERSION, generated_by: `Inspección de Activos ${APP_VERSION}`, exported_at: exportedAt, mode,
+      schema_version: EXPORT_SCHEMA_VERSION, generated_by: `Asset Inspection ${APP_VERSION}`, exported_at: exportedAt, mode,
       project: projectInfo, valuer_code: project.valuer_code || null, part: p + 1, total_parts: totalParts,
       n_assets: marksA.length, n_buildings: marksB.length, files: manifestFiles
     }, null, 2));

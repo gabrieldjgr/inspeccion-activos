@@ -321,4 +321,16 @@ details.bsec > :not(summary) { margin-left: 16px; margin-right: 16px; }
 .sort-row select { flex: 1; min-width: 0; min-height: 48px; }
 .sort-row .btn { min-height: 48px; padding: 6px 10px; flex: 0 0 auto; }
 .sort-row .sort-dir { min-width: 84px; }
+.fbtn { flex: 1 1 120px; min-width: 0; min-height: 48px; margin-top: 8px; display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 14px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.fbtn span { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fbtn b { background: var(--primary-text); color: var(--primary); border-radius: 999px; padding: 0 8px; font-size: .8rem; }
+.fbtn.on { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
+.fbtn.fclear { flex: 0 0 auto; border-style: dashed; }
+.mp-bulk { margin: 8px 0 0; }
+.mp-bulk .btn { min-height: 40px; padding: 4px 12px; }
+.mp-item { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 12px; border-radius: 12px; border: 1.5px solid var(--line); font-weight: 600; margin: 0; cursor: pointer; }
+.mp-item input { width: 24px; height: 24px; flex: 0 0 auto; accent-color: var(--primary); }
+.mp-item span { flex: 1; min-width: 0; }
+.mp-item small { color: var(--muted); font-weight: 700; }
+.mp-item.on { border-color: var(--primary); background: var(--primary-soft); }
 @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }

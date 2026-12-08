@@ -43,7 +43,7 @@ function ask(title, bodyHtml, buttons) {
     $dlg.showModal();
   });
 }
-const confirmDlg = (title, body, yes = 'Aceptar', cls = 'primary') => ask(title, body, [{ label: yes, value: true, cls }, { label: 'Cancelar', value: false }]);
+const confirmDlg = (title, body, yes = 'OK', cls = 'primary') => ask(title, body, [{ label: yes, value: true, cls }, { label: 'Cancel', value: false }]);
 
 function download(filename, blob) {
   const url = URL.createObjectURL(blob);
@@ -90,7 +90,7 @@ const navigate = (hash) => { if (location.hash === hash || (hash === '#/' && !lo
 
 function reportError(e) {
   console.error(e);
-  showBanner('err', 'error', 'Error: ' + esc(e && e.message ? e.message : e), [{ label: 'Cerrar', onClick: () => hideBanner('err') }]);
+  showBanner('err', 'error', 'Error: ' + esc(e && e.message ? e.message : e), [{ label: 'Close', onClick: () => hideBanner('err') }]);
 }
 
 // ---------- storage ----------
@@ -105,13 +105,13 @@ async function requestPersistence() {
   return false;
 }
 function storageHtml(i) {
-  const p = i.persisted === null ? 'No disponible en este navegador' : i.persisted ? '<span class="ok">Sí ✓ (los datos no se borrarán solos)</span>' : '<span class="bad">No concedido (el navegador podría borrar datos si falta espacio)</span>';
-  let usage = 'No disponible';
+  const p = i.persisted === null ? 'Not available in this browser' : i.persisted ? '<span class="ok">Yes ✓ (data will not be cleared automatically)</span>' : '<span class="bad">Not granted (the browser could clear data if space runs low)</span>';
+  let usage = 'Not available';
   if (i.usage != null && i.quota) {
     const pct = Math.min(100, (i.usage / i.quota) * 100);
-    usage = `${fmtBytes(i.usage)} de ${fmtBytes(i.quota)} (${pct.toFixed(1)} %)<div class="bar"><i style="width:${pct}%"></i></div>`;
+    usage = `${fmtBytes(i.usage)} of ${fmtBytes(i.quota)} (${pct.toFixed(1)}%)<div class="bar"><i style="width:${pct}%"></i></div>`;
   }
-  return `<dl class="kv"><dt>Almacenamiento persistente</dt><dd>${p}</dd><dt>Espacio usado</dt><dd>${usage}</dd></dl>`;
+  return `<dl class="kv"><dt>Persistent storage</dt><dd>${p}</dd><dt>Space used</dt><dd>${usage}</dd></dl>`;
 }
 
 // Re-read the active project (after creating, switching, editing or archiving) and repaint the header chip.
@@ -127,20 +127,20 @@ function paintProjectChip() {
   const el = document.getElementById('proj-chip');
   if (!el) return;
   const p = state.project;
-  el.innerHTML = `<span class="pc-txt"><small>Proyecto</small><strong>${p ? esc(p.name) : 'Elegir proyecto'}</strong></span><svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg>`;
+  el.innerHTML = `<span class="pc-txt"><small>Project</small><strong>${p ? esc(p.name) : 'Choose project'}</strong></span><svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg>`;
   el.classList.toggle('none', !p);
   el.classList.toggle('demo', !!p?.demo);
 }
 
 // Themes: auto (follows the phone), light, dark, sol (max contrast). The top-bar button cycles them.
 const THEMES = ['auto', 'light', 'dark', 'sol'];
-const THEME_LABEL = { auto: 'Automático (como el teléfono)', light: 'Claro', dark: 'Oscuro', sol: 'Modo sol (alto contraste)' };
+const THEME_LABEL = { auto: 'Automatic (follow the phone)', light: 'Light', dark: 'Dark', sol: 'Sun mode (high contrast)' };
 const THEME_ICON = { auto: 'i-auto', light: 'i-sun', dark: 'i-moon', sol: 'i-solmax' };
 function applyTheme(t) {
   const theme = THEMES.includes(t) ? t : 'auto';
   if (theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
   const btn = document.getElementById('theme-btn');
-  if (btn) { btn.querySelector('use').setAttribute('href', '#' + THEME_ICON[theme]); btn.setAttribute('aria-label', 'Tema: ' + THEME_LABEL[theme] + '. Tocar para cambiar'); btn.dataset.theme = theme; }
+  if (btn) { btn.querySelector('use').setAttribute('href', '#' + THEME_ICON[theme]); btn.setAttribute('aria-label', 'Theme: ' + THEME_LABEL[theme] + '. Tap to change'); btn.dataset.theme = theme; }
   // Status-bar color follows the top bar.
   requestAnimationFrame(() => { const c = getComputedStyle(document.documentElement).getPropertyValue('--bar').trim(); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c || '#143d6b'); });
 }
@@ -149,7 +149,7 @@ document.getElementById('theme-btn')?.addEventListener('click', async () => {
   const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
   applyTheme(next);
   try { await db.setSetting('theme', next); } catch (_) { /* ignore */ }
-  showBanner('theme', 'info', 'Tema: ' + THEME_LABEL[next], [{ label: 'OK', onClick: () => hideBanner('theme') }]);
+  showBanner('theme', 'info', 'Theme: ' + THEME_LABEL[next], [{ label: 'OK', onClick: () => hideBanner('theme') }]);
   setTimeout(() => hideBanner('theme'), 1800);
   if (document.body.dataset.route === 'ajustes') render();
 });
@@ -161,41 +161,41 @@ const h = { $app, $dlg, state, esc, ask, confirmDlg, showBanner, hideBanner, rep
 async function viewSettings() {
   const [inspector, quality, gps, info, cameraMode, theme] = await Promise.all([db.getSetting('inspector', ''), db.getSetting('photo_quality', 'alta'), db.getSetting('gps_enabled', false), storageInfo(), db.getSetting('camera_mode', 'sistema'), db.getSetting('theme', 'auto')]);
   $app.innerHTML = `
-    <h1>Ajustes</h1>
+    <h1>Settings</h1>
     <div class="card">
-      <label for="inspector">Nombre del inspector</label>
-      <input id="inspector" type="text" autocomplete="name" value="${esc(inspector)}" placeholder="Ej.: Gabriel García">
-      <p class="muted">Se agregará automáticamente a cada registro.</p>
-      <label for="quality">Calidad de fotos</label>
+      <label for="inspector">Inspector name</label>
+      <input id="inspector" type="text" autocomplete="name" value="${esc(inspector)}" placeholder="e.g. Jane Smith">
+      <p class="muted">It is added automatically to every record.</p>
+      <label for="quality">Photo quality</label>
       <select id="quality">
-        <option value="alta"${quality === 'alta' ? ' selected' : ''}>Alta (3072 px, JPEG 0,88) — recomendado</option>
-        <option value="original"${quality === 'original' ? ' selected' : ''}>Original (sin recomprimir; ocupa más)</option>
+        <option value="alta"${quality === 'alta' ? ' selected' : ''}>High (3072 px, JPEG 0.88) — recommended</option>
+        <option value="original"${quality === 'original' ? ' selected' : ''}>Original (not recompressed; uses more space)</option>
       </select>
-      <p class="muted small">Las fotos tomadas con <strong>🔎 Placa</strong> siempre se guardan a resolución completa.</p>
-      <label for="cammode">Cámara</label>
+      <p class="muted small">Photos taken with <strong>🔎 Plate</strong> are always saved at full resolution.</p>
+      <label for="cammode">Camera</label>
       <select id="cammode">
-        <option value="sistema"${cameraMode === 'sistema' ? ' selected' : ''}>Cámara del sistema (una foto por vez)</option>
-        <option value="rapida"${cameraMode === 'rapida' ? ' selected' : ''}>Cámara rápida en la app — beta (varias fotos seguidas)</option>
+        <option value="sistema"${cameraMode === 'sistema' ? ' selected' : ''}>System camera (one photo at a time)</option>
+        <option value="rapida"${cameraMode === 'rapida' ? ' selected' : ''}>Quick in-app camera — beta (several photos in a row)</option>
       </select>
-      <p class="muted small">La cámara rápida no sale de la app entre fotos. En iPhone la calidad es menor que la del sistema: para placas usa la del sistema.</p>
-      <label for="theme">Tema de la pantalla</label>
+      <p class="muted small">The quick camera does not leave the app between photos. On iPhone its quality is lower than the system camera: use the system camera for plates.</p>
+      <label for="theme">Screen theme</label>
       <select id="theme">${THEMES.map((t) => `<option value="${t}"${theme === t ? ' selected' : ''}>${THEME_LABEL[t]}</option>`).join('')}</select>
-      <p class="muted small">También se cambia con el botón de la barra superior. <strong>Modo sol</strong>: máximo contraste para trabajar al aire libre.</p>
-      <label class="switch"><input id="gps" type="checkbox"${gps ? ' checked' : ''}> Guardar ubicación GPS en cada activo</label>
+      <p class="muted small">It can also be changed with the top bar button. <strong>Sun mode</strong>: maximum contrast for working outdoors.</p>
+      <label class="switch"><input id="gps" type="checkbox"${gps ? ' checked' : ''}> Save GPS location with each asset</label>
       <p id="saved" class="ok" role="status"></p>
     </div>
     <div class="card" id="storage">
-      <h2 style="margin-top:0">Almacenamiento</h2>
+      <h2 style="margin-top:0">Storage</h2>
       ${storageHtml(info)}
-      <button class="btn" id="persist"${info.persisted ? ' hidden' : ''}>Solicitar almacenamiento persistente</button>
+      <button class="btn" id="persist"${info.persisted ? ' hidden' : ''}>Request persistent storage</button>
     </div>
     <div class="card">
-      <h2 style="margin-top:0">Acerca de</h2>
-      <dl class="kv"><dt>Versión</dt><dd>${esc(APP_VERSION)}</dd><dt>ID de dispositivo</dt><dd>${esc(state.deviceId)}</dd></dl>
-      <p><button class="btn" id="check-update">Buscar actualización</button></p>
-      <p><a href="#/proyectos">Administrar proyectos →</a></p>
-      <p><a href="#/edificios">Administrar edificios →</a></p>
-      <p><a href="#/departamentos">Administrar departamentos →</a></p>
+      <h2 style="margin-top:0">About</h2>
+      <dl class="kv"><dt>Version</dt><dd>${esc(APP_VERSION)}</dd><dt>Device ID</dt><dd>${esc(state.deviceId)}</dd></dl>
+      <p><button class="btn" id="check-update">Check for update</button></p>
+      <p><a href="#/proyectos">Manage projects →</a></p>
+      <p><a href="#/edificios">Manage buildings →</a></p>
+      <p><a href="#/departamentos">Manage departments →</a></p>
     </div>`;
   const flash = () => { const s = document.getElementById('saved'); s.textContent = 'Guardado ✓'; clearTimeout(flash.t); flash.t = setTimeout(() => (s.textContent = ''), 1500); };
   const save = async (k, v) => { try { await db.setSetting(k, v); flash(); } catch (e) { reportError(e); } };
@@ -208,62 +208,62 @@ async function viewSettings() {
   document.getElementById('persist').addEventListener('click', async () => { await requestPersistence(); viewSettings(); });
   document.getElementById('check-update').addEventListener('click', async () => {
     const reg = await navigator.serviceWorker?.getRegistration();
-    if (!reg) return showBanner('upd-none', 'warn', 'El service worker no está activo (¿primera carga o sin HTTPS?).', [{ label: 'Cerrar', onClick: () => hideBanner('upd-none') }]);
+    if (!reg) return showBanner('upd-none', 'warn', 'The service worker is not active (first load or no HTTPS?).', [{ label: 'Close', onClick: () => hideBanner('upd-none') }]);
     await reg.update().catch(() => {});
-    if (!reg.waiting && !reg.installing) showBanner('upd-none', 'info', 'Ya tienes la última versión.', [{ label: 'OK', onClick: () => hideBanner('upd-none') }]);
+    if (!reg.waiting && !reg.installing) showBanner('upd-none', 'info', 'You already have the latest version.', [{ label: 'OK', onClick: () => hideBanner('upd-none') }]);
   });
 }
 
 function viewHelp() {
   const step = (n, t, body) => `<li class="hstep"><span class="hnum">${n}</span><div><strong>${t}</strong><p class="muted small">${body}</p></div></li>`;
   $app.innerHTML = `
-    <h1>Guía rápida</h1>
-    <div class="card"><h2 class="hh">Primeros pasos</h2><ol class="hsteps">
-      ${step(1, 'Explora el Proyecto Test', 'La primera vez se carga un proyecto de prueba con edificios, activos y fotos de ejemplo. Úsalo para practicar: no afecta tus datos.')}
-      ${step(2, 'Crea tu proyecto', 'Toca el nombre del proyecto (arriba) → <strong>+ Nuevo proyecto</strong>: nombre, unidades y tu <strong>código de valuador</strong> (2–3 letras, p. ej. GA).')}
-      ${step(3, 'Carga los edificios', '<strong>Edificios → Importar Excel</strong> con la plantilla o el archivo fuente. También puedes crearlos al vuelo desde un activo.')}
-      ${step(4, 'Comparte el proyecto con tu equipo', 'Proyectos → <strong>Compartir paquete</strong>. Cada valuador lo importa y usa su propio código.')}
+    <h1>Quick guide</h1>
+    <div class="card"><h2 class="hh">Getting started</h2><ol class="hsteps">
+      ${step(1, 'Explore the Test Project', 'The first time, a test project with sample buildings, assets and photos is loaded. Use it to practice: it does not affect your data.')}
+      ${step(2, 'Create your project', 'Tap the project name (top) → <strong>+ New project</strong>: name, units and your <strong>appraiser code</strong> (2–3 letters, e.g. GA).')}
+      ${step(3, 'Load the buildings', '<strong>Buildings → Import Excel</strong> with the template or the source file. You can also create them on the fly from an asset.')}
+      ${step(4, 'Share the project with your team', 'Projects → <strong>Share package</strong>. Each appraiser imports it and uses their own code.')}
     </ol></div>
-    <div class="card"><h2 class="hh">Registrar un activo (en planta)</h2><ol class="hsteps">
-      ${step(1, '+ Nuevo activo', 'Elige edificio, piso y departamento (se recuerdan para el siguiente).')}
-      ${step(2, '📷 Foto y 🔎 Placa', 'Vista general con <strong>Foto</strong>; la placa de datos con <strong>Placa</strong> (se guarda a máxima resolución). Toca una foto para marcarla General / Placa / Detalle.')}
-      ${step(3, '🎙 Voz y notas', 'Dicta lo que veas (marca, estado, capacidad). Puedes pausar y seguir. Las notas de texto son opcionales.')}
-      ${step(4, '✓ Guardar y nuevo', 'Pantalla verde con el ID (p. ej. B1-GA-A001). Arriba queda “Anterior guardado” con <strong>Copiar</strong> para equipos iguales.')}
+    <div class="card"><h2 class="hh">Record an asset (on site)</h2><ol class="hsteps">
+      ${step(1, '+ New asset', 'Choose building, floor and department (they are remembered for the next one).')}
+      ${step(2, '📷 Photo and 🔎 Plate', 'Overall view with <strong>Photo</strong>; the data plate with <strong>Plate</strong> (saved at full resolution). Tap a photo to tag it General / Plate / Detail.')}
+      ${step(3, '🎙 Voice and notes', 'Dictate what you see (make, condition, capacity). You can pause and resume. Text notes are optional.')}
+      ${step(4, '✓ Save and new', 'Green screen with the ID (e.g. B1-GA-A001). “Previous saved” stays at the top with <strong>Copy</strong> for identical equipment.')}
     </ol></div>
-    <div class="card"><h2 class="hh">Edificios</h2><p class="muted small">Formulario con las columnas del Excel de levantamiento, listas y “Otro valor”. Las áreas aceptan operaciones (<code>45.5*10.5 + 20*30</code>) en m² o ft². Con al menos una foto, <strong>Marcar inspeccionado</strong>. Los contadores muestran pendientes, en proceso e inspeccionados.</p></div>
-    <div class="card"><h2 class="hh">Exportar y compartir</h2><p class="muted small"><strong>Exportar para IA</strong>: ZIP por edificio → activo con índice e instrucciones (README_IA). Por defecto solo lo nuevo. En Android: Descargar y adjuntar desde WhatsApp/Teams (Documento → Descargas).<br><strong>📄 Reporte</strong>: PDF de avance, se comparte directo.<br><strong>Respaldo</strong>: copia completa para recuperar datos; guárdala fuera del teléfono.</p></div>
-    <div class="card"><h2 class="hh">Consejos de campo</h2><ul class="muted small hlist">
-      <li>Funciona <strong>sin señal</strong>. Ábrela una vez con internet tras instalar o actualizar.</li>
-      <li>Al sol: botón de tema (arriba a la derecha) → <strong>Modo sol</strong>.</li>
-      <li>Exporta o respalda al final del día: la app te avisa si hay muchos activos solo en el teléfono.</li>
-      <li>Placas difíciles: usa la cámara del sistema, acércate y toma 2 fotos.</li>
+    <div class="card"><h2 class="hh">Buildings</h2><p class="muted small">Form with the survey Excel columns, lists and “Other value”. Areas accept operations (<code>45.5*10.5 + 20*30</code>) in m² or ft². With at least one photo, <strong>Mark inspected</strong>. The counters show pending, in progress and inspected.</p></div>
+    <div class="card"><h2 class="hh">Export and share</h2><p class="muted small"><strong>Export for AI</strong>: ZIP by building → asset with an index and instructions (README_AI). By default only what is new. On Android: Download and attach from WhatsApp/Teams (Document → Downloads).<br><strong>📄 Report</strong>: progress PDF, shared directly.<br><strong>Backup</strong>: full copy to recover data; keep it off the phone.</p></div>
+    <div class="card"><h2 class="hh">Field tips</h2><ul class="muted small hlist">
+      <li>Works <strong>without signal</strong>. Open it once with internet after installing or updating.</li>
+      <li>In bright sun: theme button (top right) → <strong>Sun mode</strong>.</li>
+      <li>Export or back up at the end of the day: the app warns you if many assets are only on the phone.</li>
+      <li>Hard-to-read plates: use the system camera, get close and take 2 photos.</li>
     </ul></div>
-    <div class="card"><h2 class="hh">Instalar</h2><p class="muted small"><strong>Android (Chrome):</strong> menú ⋮ → <strong>Instalar app</strong>. <strong>iPhone (Safari):</strong> Compartir → <strong>Añadir a pantalla de inicio</strong>. Abre siempre desde el ícono.</p>
-      <p class="muted small">Versión ${esc(APP_VERSION)}</p></div>`;
+    <div class="card"><h2 class="hh">Install</h2><p class="muted small"><strong>Android (Chrome):</strong> menu ⋮ → <strong>Install app</strong>. <strong>iPhone (Safari):</strong> Share → <strong>Add to Home Screen</strong>. Always open it from the icon.</p>
+      <p class="muted small">Version ${esc(APP_VERSION)}</p></div>`;
 }
 
 // ---------- service worker ----------
 function setupServiceWorker() {
-  if (!('serviceWorker' in navigator)) { showBanner('sw', 'warn', 'Este navegador no soporta modo offline (service worker).'); return; }
+  if (!('serviceWorker' in navigator)) { showBanner('sw', 'warn', 'This browser does not support offline mode (service worker).'); return; }
   let reloading = false;
   // Reload only when a NEW version takes over. On the very first install there is no previous controller:
   // reloading then would interrupt the first boot (e.g. while the demo project is being created).
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading || !hadController) return; reloading = true; location.reload(); });
-  const offerUpdate = (reg) => showBanner('update', 'info', 'Hay una nueva versión.', [{ label: 'Actualizar', onClick: () => reg.waiting?.postMessage({ type: 'SKIP_WAITING' }) }]);
+  const offerUpdate = (reg) => showBanner('update', 'info', 'A new version is available.', [{ label: 'Update', onClick: () => reg.waiting?.postMessage({ type: 'SKIP_WAITING' }) }]);
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
     if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg);
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
       w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(reg); });
     });
-  }).catch((e) => showBanner('sw', 'error', 'No se pudo activar el modo offline: ' + esc(e.message)));
+  }).catch((e) => showBanner('sw', 'error', 'Could not enable offline mode: ' + esc(e.message)));
 }
 
 // ---------- boot ----------
 async function boot() {
-  db.onDbEvent('error', (e) => showBanner('db', 'error', 'Base de datos: ' + esc(e.message), [{ label: 'Recargar', onClick: () => location.reload() }]));
-  db.onDbEvent('versionchange', () => showBanner('db', 'warn', 'La app se actualizó en otra pestaña. Recarga para continuar.', [{ label: 'Recargar', onClick: () => location.reload() }]));
+  db.onDbEvent('error', (e) => showBanner('db', 'error', 'Database: ' + esc(e.message), [{ label: 'Reload', onClick: () => location.reload() }]));
+  db.onDbEvent('versionchange', () => showBanner('db', 'warn', 'The app was updated in another tab. Reload to continue.', [{ label: 'Reload', onClick: () => location.reload() }]));
   setupServiceWorker();
   try {
     const migrated = await runMigrationGate(h); // v1 data: offers a backup, then upgrades the DB
@@ -276,7 +276,7 @@ async function boot() {
     const projectsNow = await db.getAll('projects');
     const brokenDemo = !(await db.getSetting('demo_seeded', false)) && projectsNow.length && projectsNow.every((p) => p.demo);
     if (!skipDemo && (brokenDemo || (!state.project && !(await db.getSetting('demo_seeded', false)) && !projectsNow.length))) {
-      showBanner('demo', 'info', 'Preparando el proyecto de prueba…');
+      showBanner('demo', 'info', 'Preparing the test project…');
       try {
         const { seedDemo, deleteProjectData } = await import('./demo.js');
         for (const p of projectsNow) if (p.demo) await deleteProjectData(p.id);
@@ -284,13 +284,13 @@ async function boot() {
         await refreshProject();
       } catch (e) { console.error(e); } finally { hideBanner('demo'); }
     }
-    if (migrated) showBanner('migr', 'info', `Tus datos se movieron al proyecto “${esc(state.project?.name || 'Proyecto 1')}”. Cámbiale el nombre y define tu código de valuador.`, [{ label: 'Editar proyecto', onClick: () => { hideBanner('migr'); navigate('#/proyectos'); } }, { label: 'OK', onClick: () => hideBanner('migr') }]);
+    if (migrated) showBanner('migr', 'info', `Your data was moved to the project “${esc(state.project?.name || 'Project 1')}”. Rename it and set your appraiser code.`, [{ label: 'Edit project', onClick: () => { hideBanner('migr'); navigate('#/proyectos'); } }, { label: 'OK', onClick: () => hideBanner('migr') }]);
     state.persisted = await requestPersistence();
-    try { const n = await recoverOrphanAudio(); if (n) showBanner('audio-rec', 'info', `Se recuperaron ${n} nota(s) de voz de una grabación interrumpida.`, [{ label: 'OK', onClick: () => hideBanner('audio-rec') }]); } catch (e) { console.error(e); }
+    try { const n = await recoverOrphanAudio(); if (n) showBanner('audio-rec', 'info', `Recovered ${n} voice note(s) from an interrupted recording.`, [{ label: 'OK', onClick: () => hideBanner('audio-rec') }]); } catch (e) { console.error(e); }
     let dismissed = false; try { dismissed = localStorage.getItem('persist_dismissed') === '1'; } catch (_) { /* ignore */ }
-    if (!state.persisted && !dismissed) showBanner('persist', 'warn', 'Sin almacenamiento persistente: exporta con frecuencia.', [{ label: 'OK', onClick: () => { hideBanner('persist'); try { localStorage.setItem('persist_dismissed', '1'); } catch (_) { /* ignore */ } } }]);
+    if (!state.persisted && !dismissed) showBanner('persist', 'warn', 'No persistent storage: export often.', [{ label: 'OK', onClick: () => { hideBanner('persist'); try { localStorage.setItem('persist_dismissed', '1'); } catch (_) { /* ignore */ } } }]);
   } catch (e) {
-    showBanner('db', 'error', 'No se puede usar el almacenamiento local: ' + esc(e.message) + ' La app no puede guardar datos en este modo (¿navegación privada?).');
+    showBanner('db', 'error', 'Local storage cannot be used: ' + esc(e.message) + ' The app cannot save data in this mode (private browsing?).');
   }
   await render();
 }

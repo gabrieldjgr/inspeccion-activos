@@ -51,7 +51,7 @@ export function parseRecords(text, delimiter) {
     }
     field += ch; i++;
   }
-  if (inQ) throw new Error('Comillas sin cerrar en el CSV.');
+  if (inQ) throw new Error('Unclosed quotes in the CSV.');
   if (field !== '' || rec.length) { rec.push(field); records.push(rec); }
   return records;
 }
@@ -64,22 +64,22 @@ const keyOf = (code) => clean(code).toUpperCase();
 export function parseBuildingsCsv(buffer) {
   const out = { rows: [], duplicates: [], errors: [], delimiter: ',', encoding: 'utf-8' };
   let decoded;
-  try { decoded = decodeBytes(buffer); } catch (e) { out.errors.push('No se pudo leer el archivo: ' + e.message); return out; }
+  try { decoded = decodeBytes(buffer); } catch (e) { out.errors.push('Could not read the file: ' + e.message); return out; }
   out.encoding = decoded.encoding;
   const text = decoded.text.replace(/^﻿/, '');
-  if (!text.trim()) { out.errors.push('El archivo está vacío.'); return out; }
+  if (!text.trim()) { out.errors.push('The file is empty.'); return out; }
   out.delimiter = detectDelimiter(text);
   let records;
   try { records = parseRecords(text, out.delimiter); } catch (e) { out.errors.push(e.message); return out; }
   // Skip leading blank records (and find header).
   let h = 0;
   while (h < records.length && records[h].every((c) => !clean(c))) h++;
-  if (h >= records.length) { out.errors.push('El archivo está vacío.'); return out; }
+  if (h >= records.length) { out.errors.push('The file is empty.'); return out; }
   const header = records[h].map(headerNorm);
   const iCode = header.indexOf('bldg');
   const iName = header.indexOf('bldgname');
   if (iCode === -1 || iName === -1) {
-    out.errors.push('Faltan encabezados. Se esperan exactamente las columnas "BLDG #" y "BLDG NAME".');
+    out.errors.push('Missing headers. Expected the columns "BLDG #" and "BLDG NAME".');
     return out;
   }
   const seen = new Map();
@@ -89,8 +89,8 @@ export function parseBuildingsCsv(buffer) {
     const line = r + 1;
     const code = clean(rec[iCode]);
     const name = clean(rec[iName]);
-    if (!code) { out.errors.push(`Fila ${line}: falta el valor de BLDG #.`); continue; }
-    if (!name) { out.errors.push(`Fila ${line}: falta el valor de BLDG NAME (${code}).`); continue; }
+    if (!code) { out.errors.push(`Row ${line}: missing BLDG #.`); continue; }
+    if (!name) { out.errors.push(`Row ${line}: missing BLDG NAME (${code}).`); continue; }
     const k = keyOf(code);
     if (seen.has(k)) { out.duplicates.push({ code, line, firstLine: seen.get(k) }); continue; }
     seen.set(k, line);
@@ -103,9 +103,9 @@ export function parseBuildingsCsv(buffer) {
 export function parseDepartmentsCsv(buffer) {
   const out = { names: [], duplicates: [], errors: [] };
   let decoded;
-  try { decoded = decodeBytes(buffer); } catch (e) { out.errors.push('No se pudo leer el archivo: ' + e.message); return out; }
+  try { decoded = decodeBytes(buffer); } catch (e) { out.errors.push('Could not read the file: ' + e.message); return out; }
   const text = decoded.text.replace(/^﻿/, '');
-  if (!text.trim()) { out.errors.push('El archivo está vacío.'); return out; }
+  if (!text.trim()) { out.errors.push('The file is empty.'); return out; }
   let records;
   try { records = parseRecords(text, detectDelimiter(text)); } catch (e) { out.errors.push(e.message); return out; }
   const seen = new Set();
@@ -118,7 +118,7 @@ export function parseDepartmentsCsv(buffer) {
     if (seen.has(k)) { out.duplicates.push(name); continue; }
     seen.add(k); out.names.push(name);
   }
-  if (!out.names.length) out.errors.push('No se encontraron departamentos.');
+  if (!out.names.length) out.errors.push('No departments found.');
   return out;
 }
 

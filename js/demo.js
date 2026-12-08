@@ -78,33 +78,33 @@ async function makePhoto(ownerId, spec, i, now) {
 }
 
 // ---------------------------------------------------------------- data
-const DEPTS = ['Maquinado', 'Ensamble', 'Pintura', 'Almacén', 'Mantenimiento', 'Servicios'];
+const DEPTS = ['Machining', 'Assembly', 'Painting', 'Warehouse', 'Maintenance', 'Utilities'];
 const BUILDINGS = [
-  { code: 'B1', name: 'NAVE DE PRODUCCIÓN', inspected: true, photo: { kind: 'box', body: '#8a96a3', label: 'B1 · Fachada norte', tag: 'general' },
+  { code: 'B1', name: 'PRODUCTION BLDG', inspected: true, photo: { kind: 'box', body: '#8a96a3', label: 'B1 · North facade', tag: 'general' },
     fields: { occupancy: 'PRODUCTION', year_built: '1998', storeys: '1 + MEZZANINE', height: { value: 9.5, unit: 'm', expr: null }, gfa: { value: 6480, unit: 'm2', expr: '120*54' }, mezzanine_area: { value: 180, unit: 'm2', expr: '12*15' }, perimeter: { value: 348, unit: 'm', expr: '2*(120+54)' },
       frame: 'STEEL', ground_floor: 'REINFORCED CONCRETE', intermediate_floors: 'STEEL JOIST AND DECK', walls: 'INSULATED METAL PANELS', roof: 'METAL CLADDING', sustainability: 'N/A', iso_code: '3 - NONCOMBUSTIBLE', fire_protection: 'SPRINKLED', fire_protection_pct: 100, hvac_category: 'COOLING ONLY', hvac_type: 'VENTILATION ONLY, WITH DUCTS & BLOWERS', plumbing: 'YES', electrical: 'YES', elevators: 'NO' },
-    notes: 'Nave principal. Ampliación en 2012 hacia el lado sur (crujía de 24 m). Cubierta con algunas filtraciones en la esquina noreste.' },
-  { code: 'B2', name: 'ALMACÉN DE PRODUCTO TERMINADO', photo: { kind: 'rack', label: 'B2 · Interior', tag: 'general' },
-    fields: { occupancy: 'STORAGE', year_built: '2005', frame: 'STEEL', walls: 'PRECAST CONCRETE PANELS', height: { value: 11, unit: 'm', expr: null } }, notes: 'Falta medir perímetro y revisar sistema contra incendio.' },
-  { code: 'B3', name: 'OFICINAS ADMINISTRATIVAS', fields: { occupancy: 'OFFICES', year_built: '1998', storeys: '2', gfa_rounded: { value: 9000, unit: 'ft2', expr: null } } },
-  { code: 'B4', name: 'CUARTO DE MÁQUINAS', fields: { occupancy: 'UTILITIES' } },
-  { code: 'B5', name: 'CASETA DE VIGILANCIA', fields: {} }
+    notes: 'Main production building. 2012 extension to the south (24 m bay). Roof with some leaks in the northeast corner.' },
+  { code: 'B2', name: 'FINISHED GOODS WAREHOUSE', photo: { kind: 'rack', label: 'B2 · Interior', tag: 'general' },
+    fields: { occupancy: 'STORAGE', year_built: '2005', frame: 'STEEL', walls: 'PRECAST CONCRETE PANELS', height: { value: 11, unit: 'm', expr: null } }, notes: 'Perimeter still to be measured; check the fire protection system.' },
+  { code: 'B3', name: 'OFFICE BLDG', fields: { occupancy: 'OFFICES', year_built: '1998', storeys: '2', gfa_rounded: { value: 9000, unit: 'ft2', expr: null } } },
+  { code: 'B4', name: 'UTILITY ROOM', fields: { occupancy: 'UTILITIES' } },
+  { code: 'B5', name: 'GUARD HOUSE', fields: {} }
 ];
 const ASSETS = [
-  { b: 'B1', floor: '1', dept: 'Maquinado', notes: 'Torno CNC horizontal, bancada de 3 m. Buen estado, en operación. Incluye transportador de rebaba.', photos: [{ kind: 'lathe', body: '#3f6fa3', label: 'Torno CNC', tag: 'general' }, { tag: 'placa', plate: ['HAAS AUTOMATION', 'MODELO: ST-30Y', 'SERIE: 3112457', 'AÑO: 2019', '480 V  3 PH  60 Hz', 'POTENCIA: 30 HP'] }] },
-  { b: 'B1', floor: '1', dept: 'Maquinado', notes: 'Centro de maquinado vertical 3 ejes con cambiador de 24 herramientas.', photos: [{ kind: 'box', body: '#2f6b5a', label: 'Centro de maquinado', tag: 'general' }, { tag: 'placa', plate: ['DMG MORI', 'MODELO: NVX 5080', 'SERIE: NV508-21-0387', 'AÑO: 2021', '440 V  3 PH  60 Hz', 'PESO: 7,800 kg'] }] },
-  { b: 'B1', floor: '1', dept: 'Ensamble', notes: 'Compresor de tornillo con secador. La placa está detrás, no se alcanzó.', photos: [{ kind: 'tank', body: '#2c7a3f', label: 'Compresor', tag: 'general' }] },
-  { b: 'B1', floor: 'MEZZANINE 1', dept: 'Pintura', notes: 'Cabina de pintura presurizada 6 x 4 m, filtros nuevos.', photos: [{ kind: 'box', body: '#b45309', label: 'Cabina de pintura' }] },
-  { b: 'B2', floor: '1', dept: 'Almacén', notes: 'Montacargas eléctrico, batería 48 V, horómetro 6,250 h.', photos: [{ kind: 'forklift', body: '#e0a100', label: 'Montacargas', tag: 'general' }, { tag: 'placa', plate: ['TOYOTA', 'MODELO: 8FBE20U', 'SERIE: 8FBE20U-61234', 'AÑO: 2018', 'CAPACIDAD: 4,000 lb', 'BATERÍA: 48 V'] }] },
-  { b: 'B2', floor: '1', dept: 'Almacén', notes: 'Rack selectivo 6 niveles, 40 secciones aprox. Falta foto.', photos: [] },
-  { b: 'B4', floor: '1', dept: 'Mantenimiento', notes: 'Subestación eléctrica compacta.', photos: [{ kind: 'box', body: '#5b6470', label: 'Subestación', tag: 'general' }, { tag: 'placa', plate: ['SCHNEIDER ELECTRIC', 'TRANSFORMADOR 1000 kVA', 'SERIE: TR-88412', 'AÑO: 2010', '13.2 kV / 480-277 V', 'ENFRIAMIENTO: ONAN'] }] },
-  { b: 'B4', floor: '1', dept: 'Servicios', notes: 'Bomba contra incendio con motor diésel, cuarto de bombas.', photos: [{ kind: 'tank', body: '#b91c1c', label: 'Bomba contra incendio' }] }
+  { b: 'B1', floor: '1', dept: 'Machining', notes: 'Horizontal CNC lathe, 3 m bed. Good condition, in operation. Includes chip conveyor.', photos: [{ kind: 'lathe', body: '#3f6fa3', label: 'CNC lathe', tag: 'general' }, { tag: 'placa', plate: ['HAAS AUTOMATION', 'MODEL: ST-30Y', 'SERIAL: 3112457', 'YEAR: 2019', '480 V  3 PH  60 Hz', 'POWER: 30 HP'] }] },
+  { b: 'B1', floor: '1', dept: 'Machining', notes: 'Vertical 3-axis machining center with 24-tool changer.', photos: [{ kind: 'box', body: '#2f6b5a', label: 'Machining center', tag: 'general' }, { tag: 'placa', plate: ['DMG MORI', 'MODEL: NVX 5080', 'SERIAL: NV508-21-0387', 'YEAR: 2021', '440 V  3 PH  60 Hz', 'WEIGHT: 7,800 kg'] }] },
+  { b: 'B1', floor: '1', dept: 'Assembly', notes: 'Rotary screw air compressor with dryer. The plate is at the back, could not reach it.', photos: [{ kind: 'tank', body: '#2c7a3f', label: 'Compressor', tag: 'general' }] },
+  { b: 'B1', floor: 'MEZZANINE 1', dept: 'Painting', notes: 'Pressurized paint booth 6 x 4 m, new filters.', photos: [{ kind: 'box', body: '#b45309', label: 'Paint booth' }] },
+  { b: 'B2', floor: '1', dept: 'Warehouse', notes: 'Electric forklift, 48 V battery, 6,250 h on the hour meter.', photos: [{ kind: 'forklift', body: '#e0a100', label: 'Forklift', tag: 'general' }, { tag: 'placa', plate: ['TOYOTA', 'MODEL: 8FBE20U', 'SERIAL: 8FBE20U-61234', 'YEAR: 2018', 'CAPACITY: 4,000 lb', 'BATTERY: 48 V'] }] },
+  { b: 'B2', floor: '1', dept: 'Warehouse', notes: 'Selective pallet racking, 6 levels, approx. 40 sections. Photo missing.', photos: [] },
+  { b: 'B4', floor: '1', dept: 'Maintenance', notes: 'Compact electrical substation.', photos: [{ kind: 'box', body: '#5b6470', label: 'Substation', tag: 'general' }, { tag: 'placa', plate: ['SCHNEIDER ELECTRIC', 'TRANSFORMER 1000 kVA', 'SERIAL: TR-88412', 'YEAR: 2010', '13.2 kV / 480-277 V', 'COOLING: ONAN'] }] },
+  { b: 'B4', floor: '1', dept: 'Utilities', notes: 'Diesel fire pump, pump room.', photos: [{ kind: 'tank', body: '#b91c1c', label: 'Fire pump' }] }
 ];
 
 // Create the demo project and make it the active one. Returns the project.
 export async function seedDemo({ inspector = '', deviceId = null } = {}) {
   const now = nowIso();
-  const project = await createProject({ name: 'Proyecto Test', client: 'Cliente de ejemplo', site: 'Planta demo', units: 'imperial', valuer_code: 'TS', demo: true });
+  const project = await createProject({ name: 'Test Project', client: 'Sample client', site: 'Demo plant', units: 'imperial', valuer_code: 'TS', demo: true });
   const pid = project.id;
   // Buildings (+ their photos).
   const bByCode = {};
@@ -131,19 +131,19 @@ export async function seedDemo({ inspector = '', deviceId = null } = {}) {
     await saveAsset(draft);
   }
   // A copy, like "Copiar" in the app: same compressor model in another department.
-  const comp = (await db.getByProject('assets', pid)).find((x) => /Compresor/.test(x.notes));
+  const comp = (await db.getByProject('assets', pid)).find((x) => /compressor/i.test(x.notes));
   if (comp) {
-    const copy = newDraft({ projectId: pid, inspector: inspector || 'Demo', deviceId, context: { ...comp, department: 'Mantenimiento' } });
-    copy.notes = comp.notes + ' (Equipo gemelo en mantenimiento.)';
+    const copy = newDraft({ projectId: pid, inspector: inspector || 'Demo', deviceId, context: { ...comp, department: 'Maintenance' } });
+    copy.notes = comp.notes + ' (Twin unit in maintenance.)';
     copy.copied_from = { id: comp.id, display_id: comp.display_id };
     await db.put('assets', copy);
     await saveAsset(copy);
   }
   // Preloaded assets (as if imported from an M&E list): one already inspected, two to verify on site.
   const PRE = [
-    { tio: '101', building: 'B3', floor: '1', department: 'Servicios', description: 'UNINTERRUPTIBLE POWER SUPPLY', make: 'EATON', model: '93PM', year: '2016', size: '50 KVA', field_notes: 'PRELIST FROM CLIENT DOCUMENTS - VERIFY ON SITE', inspected: true },
-    { tio: '102', building: 'B3', floor: '2', department: 'Servicios', description: 'ROOFTOP HVAC UNIT', make: 'CARRIER', model: '48FC', size: '15 TON', condition: 'GOOD', field_notes: 'PRELIST FROM CLIENT DOCUMENTS - VERIFY ON SITE' },
-    { tio: '103', building: 'B2', floor: '1', department: 'Almacén', qty: '2', description: 'DOCK LEVELERS', make: 'RITE-HITE', size: '6 FT X 8 FT, 30,000 LB', field_notes: 'PRELIST FROM CLIENT DOCUMENTS - VERIFY ON SITE' }
+    { tio: '101', building: 'B3', floor: '1', department: 'Utilities', description: 'UNINTERRUPTIBLE POWER SUPPLY', make: 'EATON', model: '93PM', year: '2016', size: '50 KVA', field_notes: 'PRELIST FROM CLIENT DOCUMENTS - VERIFY ON SITE', inspected: true },
+    { tio: '102', building: 'B3', floor: '2', department: 'Utilities', description: 'ROOFTOP HVAC UNIT', make: 'CARRIER', model: '48FC', size: '15 TON', condition: 'GOOD', field_notes: 'PRELIST FROM CLIENT DOCUMENTS - VERIFY ON SITE' },
+    { tio: '103', building: 'B2', floor: '1', department: 'Warehouse', qty: '2', description: 'DOCK LEVELERS', make: 'RITE-HITE', size: '6 FT X 8 FT, 30,000 LB', field_notes: 'PRELIST FROM CLIENT DOCUMENTS - VERIFY ON SITE' }
   ];
   await importPreloadedAssets(pid, {
     creates: PRE.map(({ inspected, ...f }) => ({ building: bByCode[f.building], row: { tio: f.tio, floor: mapFloor(f.floor), department: f.department, note: buildNote(f, null), prelist: f, inspected } }))

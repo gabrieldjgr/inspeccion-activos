@@ -107,12 +107,12 @@ const attr = (s, name) => { const m = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).e
 // Returns { sheets:[{name, hidden, rows: Cell[][]}] } where Cell = { v, formulaNoValue?, error? } | undefined
 export function readXlsx(bytes) {
   let files;
-  try { files = unzipSync(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); } catch (_) { throw new Error('El archivo no es un Excel (.xlsx) válido o está dañado.'); }
+  try { files = unzipSync(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); } catch (_) { throw new Error('The file is not a valid Excel (.xlsx) file or it is damaged.'); }
   const get = (p) => (files[p] ? strFromU8(files[p]) : null);
   const wb = get('xl/workbook.xml');
   if (!wb) {
-    if (files['xl/workbook.bin']) throw new Error('El archivo es .xlsb (binario). Guárdalo como "Libro de Excel (.xlsx)".');
-    throw new Error('El archivo no es un Excel (.xlsx) válido.');
+    if (files['xl/workbook.bin']) throw new Error('The file is .xlsb (binary). Save it as "Excel Workbook (.xlsx)".');
+    throw new Error('The file is not a valid Excel (.xlsx) file.');
   }
   const rels = {};
   for (const m of (get('xl/_rels/workbook.xml.rels') || '').matchAll(/<Relationship\b([^>]*)\/?>/g)) rels[attr(m[1], 'Id')] = attr(m[1], 'Target');

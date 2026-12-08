@@ -217,6 +217,10 @@ export async function assignMissingDisplayIds(project) {
   });
 }
 
+// Floor label for display. Stored values stay as they are (AZOTEA / EXTERIOR / TODA LA PLANTA are data).
+const FLOOR_NAMES = { AZOTEA: 'Roof', EXTERIOR: 'Outside', 'TODA LA PLANTA': 'Throughout' };
+export const floorLabel = (f) => (/^\d+$/.test(f) ? `Floor ${f}` : FLOOR_NAMES[f] || f || '');
+
 export const isPreloaded = (a) => !!a?.preloaded;
 export const isInspected = (a) => !a?.preloaded || !!a.inspected_at;
 
@@ -280,13 +284,13 @@ export async function saveAsset(asset) {
 
 export const folderName = (a) => (a.display_id ? `${a.display_id}_${a.id.slice(0, 8)}` : `${String(a.building_code || 'SIN-EDIF').replace(/[^\w.-]+/g, '-')}_${String(a.seq ?? 0).padStart(4, '0')}_${a.id.slice(0, 8)}`);
 // Short human label for an asset: its display id, or #seq for assets saved without one.
-export const assetLabel = (a) => a.display_id || (a.seq ? `#${a.seq}` : 'Nuevo activo');
+export const assetLabel = (a) => a.display_id || (a.seq ? `#${a.seq}` : 'New asset');
 
 // Copy an asset into a new DRAFT (same project and location; the user changes the location in the form).
 // opts: { notes, audios, photos } booleans. Copied media get new uids and `copied: true`.
 export async function copyAsset(sourceId, { notes = true, audios = false, photos = false } = {}, { inspector, deviceId } = {}) {
   const src = await db.get('assets', sourceId);
-  if (!src) throw new Error('El activo original ya no existe.');
+  if (!src) throw new Error('The original asset no longer exists.');
   const draft = newDraft({ projectId: src.project_id, inspector: inspector || src.inspector, deviceId, context: src });
   draft.notes = notes ? src.notes || '' : '';
   draft.copied_from = { id: src.id, display_id: src.display_id || null };

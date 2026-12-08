@@ -36,12 +36,12 @@ function fmtTime(sec) {
 
 function errorMessage(e) {
   const name = e && e.name;
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Permiso de micrófono denegado. Actívalo en los ajustes del navegador o del sistema para este sitio y vuelve a intentarlo.';
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No se encontró ningún micrófono en este dispositivo.';
-  if (name === 'NotReadableError' || name === 'AbortError') return 'El micrófono está en uso por otra aplicación o no se pudo abrir. Ciérrala e inténtalo de nuevo.';
-  if (name === 'QuotaExceededError') return 'No hay espacio suficiente en el dispositivo para guardar la nota de voz. Exporta o borra registros y vuelve a intentarlo.';
-  if (name === 'NotSupportedError' || name === 'TypeError') return 'Este navegador no puede grabar audio.';
-  return `No se pudo completar la operación de audio${e && e.message ? ` (${e.message})` : ''}.`;
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Microphone permission denied. Allow it in the browser or system settings for this site and try again.';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone found on this device.';
+  if (name === 'NotReadableError' || name === 'AbortError') return 'The microphone is in use by another app or could not be opened. Close it and try again.';
+  if (name === 'QuotaExceededError') return 'Not enough space on the device to save the voice note. Export or delete records and try again.';
+  if (name === 'NotSupportedError' || name === 'TypeError') return 'This browser cannot record audio.';
+  return `Could not complete the audio operation${e && e.message ? ` (${e.message})` : ''}.`;
 }
 
 // Writes the final 'audio' record and deletes its chunk keys in ONE transaction.
@@ -115,11 +115,11 @@ export async function mountAudio(el, asset) {
   const recordBtn = document.createElement('button');
   recordBtn.type = 'button';
   recordBtn.className = 'btn primary audio-rec-btn';
-  recordBtn.textContent = '🎙 Grabar nota de voz';
+  recordBtn.textContent = '🎙 Record voice note';
   const pauseBtn = document.createElement('button');
   pauseBtn.type = 'button';
   pauseBtn.className = 'btn audio-pause-btn';
-  pauseBtn.textContent = '⏸ Pausa';
+  pauseBtn.textContent = '⏸ Pause';
   pauseBtn.hidden = true;
   const recRow = document.createElement('div');
   recRow.className = 'audio-rec-row';
@@ -153,7 +153,7 @@ export async function mountAudio(el, asset) {
     if (!items.length) {
       const p = document.createElement('p');
       p.className = 'muted';
-      p.textContent = 'Sin notas de voz.';
+      p.textContent = 'No voice notes.';
       listEl.append(p);
       return;
     }
@@ -166,11 +166,11 @@ export async function mountAudio(el, asset) {
     const head = document.createElement('div');
     head.className = 'row audio-item-head';
     const title = document.createElement('strong');
-    title.textContent = `Nota ${num}`;
+    title.textContent = `Note ${num}`;
     const meta = document.createElement('span');
     meta.className = 'muted';
     const t = new Date(it.recorded_at);
-    const time = Number.isNaN(t.getTime()) ? '' : t.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    const time = Number.isNaN(t.getTime()) ? '' : t.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     const dur = it.duration_s != null ? fmtTime(it.duration_s) : '--:--';
     meta.textContent = `${dur}${time ? ` · ${time}` : ''}`;
     head.append(title, meta);
@@ -182,23 +182,23 @@ export async function mountAudio(el, asset) {
     const url = URL.createObjectURL(it.blob);
     urls.push(url);
     audio.src = url;
-    audio.addEventListener('error', () => { showError('No se pudo reproducir esta nota de voz en este dispositivo.'); });
+    audio.addEventListener('error', () => { showError('This voice note cannot be played on this device.'); });
 
     const actions = document.createElement('div');
     actions.className = 'row audio-item-actions';
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'btn danger';
-    del.textContent = 'Borrar';
+    del.textContent = 'Delete';
     del.addEventListener('click', () => {
       actions.textContent = '';
       const q = document.createElement('span');
       q.className = 'audio-confirm-text';
-      q.textContent = '¿Borrar esta nota de voz?';
+      q.textContent = 'Delete this voice note?';
       const yes = document.createElement('button');
-      yes.type = 'button'; yes.className = 'btn danger'; yes.textContent = 'Sí, borrar';
+      yes.type = 'button'; yes.className = 'btn danger'; yes.textContent = 'Yes, delete';
       const no = document.createElement('button');
-      no.type = 'button'; no.className = 'btn'; no.textContent = 'Cancelar';
+      no.type = 'button'; no.className = 'btn'; no.textContent = 'Cancel';
       no.addEventListener('click', () => { actions.textContent = ''; actions.append(del); });
       yes.addEventListener('click', async () => {
         yes.disabled = no.disabled = true;
@@ -231,13 +231,13 @@ export async function mountAudio(el, asset) {
       const box = document.createElement('div');
       box.className = 'card audio-explain';
       const p = document.createElement('p');
-      p.textContent = 'La app necesita el micrófono para grabar notas de voz. El navegador te pedirá permiso; tócalo en "Permitir". El audio se queda solo en este dispositivo.';
+      p.textContent = 'The app needs the microphone to record voice notes. The browser will ask for permission; tap "Allow". Audio stays on this device only.';
       const row = document.createElement('div');
       row.className = 'row';
       const ok = document.createElement('button');
-      ok.type = 'button'; ok.className = 'btn primary'; ok.textContent = 'Entendido, continuar';
+      ok.type = 'button'; ok.className = 'btn primary'; ok.textContent = 'Got it, continue';
       const cancel = document.createElement('button');
-      cancel.type = 'button'; cancel.className = 'btn'; cancel.textContent = 'Cancelar';
+      cancel.type = 'button'; cancel.className = 'btn'; cancel.textContent = 'Cancel';
       const done = (v) => { noticeEl.textContent = ''; resolve(v); };
       ok.addEventListener('click', () => { try { localStorage.setItem(EXPLAINED_KEY, '1'); } catch (_) { /* ignore */ } done(true); });
       cancel.addEventListener('click', () => done(false));
@@ -250,12 +250,12 @@ export async function mountAudio(el, asset) {
 
   function setRecordingUi(on) {
     if (destroyed) return;
-    recordBtn.textContent = on ? '■ Terminar' : '🎙 Grabar nota de voz';
+    recordBtn.textContent = on ? '■ Stop' : '🎙 Record voice note';
     recordBtn.classList.toggle('danger', on);
     recordBtn.classList.toggle('primary', !on);
     recordBtn.classList.toggle('audio-recording', on);
     pauseBtn.hidden = !on || typeof MediaRecorder === 'undefined' || !MediaRecorder.prototype.pause;
-    pauseBtn.textContent = '⏸ Pausa'; pauseBtn.classList.remove('paused');
+    pauseBtn.textContent = '⏸ Pause'; pauseBtn.classList.remove('paused');
     timerEl.hidden = !on;
     timerEl.classList.remove('paused');
     if (!on) { clearInterval(timerId); timerId = null; }
@@ -268,15 +268,15 @@ export async function mountAudio(el, asset) {
     try {
       if (s.recorder.state === 'recording') {
         s.recorder.pause(); s.pausedAt = performance.now();
-        pauseBtn.textContent = '▶ Seguir'; pauseBtn.classList.add('paused');
+        pauseBtn.textContent = '▶ Resume'; pauseBtn.classList.add('paused');
         recordBtn.classList.remove('audio-recording'); timerEl.classList.add('paused');
       } else if (s.recorder.state === 'paused') {
         s.pausedMs += performance.now() - s.pausedAt; s.pausedAt = 0;
         s.recorder.resume();
-        pauseBtn.textContent = '⏸ Pausa'; pauseBtn.classList.remove('paused');
+        pauseBtn.textContent = '⏸ Pause'; pauseBtn.classList.remove('paused');
         recordBtn.classList.add('audio-recording'); timerEl.classList.remove('paused');
       }
-      timerEl.textContent = fmtTime(elapsed(s) / 1000) + (s.pausedAt ? ' · en pausa' : '');
+      timerEl.textContent = fmtTime(elapsed(s) / 1000) + (s.pausedAt ? ' · paused' : '');
     } catch (e) { showError(errorMessage(e)); }
   }
   pauseBtn.addEventListener('click', togglePause);
@@ -290,7 +290,7 @@ export async function mountAudio(el, asset) {
     try {
       const picked = pickMime();
       if (!picked || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showError('Este navegador no soporta la grabación de audio (MediaRecorder).');
+        showError('This browser does not support audio recording (MediaRecorder).');
         return;
       }
       if (!(await micAlreadyGranted())) {
@@ -319,7 +319,7 @@ export async function mountAudio(el, asset) {
         session.writes.push(db.put('blobs', record).catch((e) => { session.persistFailed = e; }));
       };
       recorder.onerror = (ev) => {
-        session.failure = (ev && ev.error) || new Error('Error de grabación');
+        session.failure = (ev && ev.error) || new Error('Recording error');
         try { if (recorder.state !== 'inactive') recorder.stop(); } catch (_) { /* already stopping */ }
       };
       session.stopped = new Promise((resolve) => { recorder.onstop = resolve; });
@@ -329,7 +329,7 @@ export async function mountAudio(el, asset) {
       rec = session;
       setRecordingUi(true);
       timerEl.textContent = '00:00';
-      timerId = setInterval(() => { if (rec) timerEl.textContent = fmtTime(elapsed(rec) / 1000) + (rec.pausedAt ? ' · en pausa' : ''); }, 500);
+      timerId = setInterval(() => { if (rec) timerEl.textContent = fmtTime(elapsed(rec) / 1000) + (rec.pausedAt ? ' · paused' : ''); }, 500);
       // Auto-finalize if the recorder stops by itself (error, track ended); keeps data and frees the mic.
       session.stopped.then(() => { finalize(session); });
     } catch (e) {
@@ -352,7 +352,7 @@ export async function mountAudio(el, asset) {
         await session.stopped;
         await Promise.all(session.writes);
         if (!session.parts.length) {
-          showError('La grabación quedó vacía; no se guardó ningún audio.');
+          showError('The recording was empty; no audio was saved.');
           return;
         }
         const blob = new Blob(session.parts, { type: session.mime });
@@ -362,9 +362,9 @@ export async function mountAudio(el, asset) {
           assetId, blob, mime: session.mime, ext: session.ext, durationS: Math.round(durationS * 10) / 10,
           recordedAt: session.startedAt, order: session.order, chunkKeys: keys
         });
-        if (session.failure) showError('La grabación se interrumpió por un error, pero se guardó lo grabado hasta ese momento.');
+        if (session.failure) showError('The recording was interrupted by an error, but everything up to that point was saved.');
       } catch (e) {
-        showError(`${errorMessage(e)} Los fragmentos grabados se conservan y se intentarán recuperar al abrir la app de nuevo.`);
+        showError(`${errorMessage(e)} The recorded fragments are kept and will be recovered the next time the app opens.`);
       } finally {
         activeRecIds.delete(session.recId);
         refresh();

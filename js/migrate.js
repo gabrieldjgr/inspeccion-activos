@@ -28,21 +28,21 @@ export async function runMigrationGate(h) {
     let backedUp = false;
     let busy = false;
     h.$app.innerHTML = `
-      <h1>Actualización de datos</h1>
+      <h1>Data update</h1>
       <div class="card">
-        <p>Esta versión organiza todo por <strong>proyectos</strong>. Tus datos actuales se moverán a un proyecto llamado <strong>“Proyecto 1”</strong> (luego le cambias el nombre). No se borra nada y las fotos y audios no se tocan.</p>
-        <dl class="kv"><dt>Activos</dt><dd>${before.assets}</dd><dt>Fotos</dt><dd>${nPhotos}</dd><dt>Notas de voz</dt><dd>${nAudios}</dd><dt>Edificios</dt><dd>${before.buildings}</dd><dt>Departamentos</dt><dd>${before.departments}</dd></dl>
+        <p>This version organizes everything by <strong>projects</strong>. Your current data will be moved to a project called <strong>“Project 1”</strong> (you can rename it later). Nothing is deleted and photos and audio are not touched.</p>
+        <dl class="kv"><dt>Assets</dt><dd>${before.assets}</dd><dt>Photos</dt><dd>${nPhotos}</dd><dt>Voice notes</dt><dd>${nAudios}</dd><dt>Buildings</dt><dd>${before.buildings}</dd><dt>Departments</dt><dd>${before.departments}</dd></dl>
       </div>
       <div class="card">
-        <h2 style="margin-top:0">1. Respaldo (recomendado)</h2>
-        <p class="muted">Un ZIP con todo, por si algo sale mal. Guárdalo fuera del teléfono (Drive, correo, PC). Con muchas fotos puede tardar.</p>
-        <button class="btn big" id="m-backup">Descargar respaldo</button>
+        <h2 style="margin-top:0">1. Backup (recommended)</h2>
+        <p class="muted">A ZIP with everything, in case something goes wrong. Keep it off the phone (Drive, email, PC). With many photos it can take a while.</p>
+        <button class="btn big" id="m-backup">Download backup</button>
         <div id="m-prog" class="x-prog" hidden><progress id="m-bar" value="0" max="1"></progress><div id="m-ptext" class="muted"></div></div>
         <p id="m-bmsg" role="status"></p>
       </div>
       <div class="card">
-        <h2 style="margin-top:0">2. Actualizar</h2>
-        <button class="btn big primary" id="m-go">Actualizar mis datos</button>
+        <h2 style="margin-top:0">2. Update</h2>
+        <button class="btn big primary" id="m-go">Update my data</button>
         <p id="m-msg" role="status"></p>
       </div>`;
     const $ = (id) => document.getElementById(id);
@@ -53,37 +53,37 @@ export async function runMigrationGate(h) {
       busy = true; $('m-backup').disabled = true; $('m-go').disabled = true; say('m-bmsg', '', '');
       try {
         const { exportBackup } = await import('./export.js');
-        const r = await exportBackup(h, (d, t) => { $('m-prog').hidden = false; $('m-bar').max = Math.max(t, 1); $('m-bar').value = d; $('m-ptext').textContent = `Activo ${Math.min(d + 1, t)} de ${t}`; });
+        const r = await exportBackup(h, (d, t) => { $('m-prog').hidden = false; $('m-bar').max = Math.max(t, 1); $('m-bar').value = d; $('m-ptext').textContent = `Asset ${Math.min(d + 1, t)} of ${t}`; });
         const file = new File([r.blob], r.name, { type: 'application/zip' });
         let shared = false;
         try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: r.name }); shared = true; } } catch (e) { if (e && e.name === 'AbortError') shared = false; }
         if (!shared) h.download(r.name, r.blob);
         backedUp = true;
-        say('m-bmsg', 'ok', `Respaldo listo: ${r.name} (${h.fmtBytes(r.blob.size)}). ${shared ? '' : 'Revisa la carpeta Descargas.'}`);
+        say('m-bmsg', 'ok', `Backup ready: ${r.name} (${h.fmtBytes(r.blob.size)}). ${shared ? '' : 'Check your Downloads folder.'}`);
       } catch (e) {
         console.error(e);
-        say('m-bmsg', 'bad', 'No se pudo crear el respaldo: ' + (e && e.message ? e.message : e) + ' Puedes intentarlo de nuevo o continuar sin respaldo.');
+        say('m-bmsg', 'bad', 'Could not create the backup: ' + (e && e.message ? e.message : e) + ' You can try again or continue without a backup.');
       } finally { busy = false; $('m-backup').disabled = false; $('m-go').disabled = false; }
     };
 
     $('m-go').onclick = async () => {
       if (busy) return;
-      if (!backedUp && !(await h.confirmDlg('¿Continuar sin respaldo?', '<p>La actualización es segura (si falla, tus datos quedan como estaban), pero un respaldo fuera del teléfono es la única protección si el teléfono se pierde o se daña.</p>', 'Actualizar sin respaldo', 'danger'))) return;
+      if (!backedUp && !(await h.confirmDlg('Continue without a backup?', '<p>The update is safe (if it fails, your data stays as it was), but a backup off the phone is the only protection if the phone is lost or damaged.</p>', 'Update without backup', 'danger'))) return;
       busy = true; $('m-backup').disabled = true; $('m-go').disabled = true;
-      say('m-msg', 'muted', 'Actualizando…');
+      say('m-msg', 'muted', 'Updating…');
       try {
         await db.setLegacyMode(false);
         await db.openDb(); // runs the v1 -> v2 upgrade in one transaction
         const after = await countAll();
         const orphan = await db.tx('assets', 'readonly', (s) => db.wrap(s.getAll())).then((all) => all.filter((a) => !a.project_id).length);
         if (after.assets !== before.assets || after.blobs !== before.blobs || orphan) {
-          throw new Error(`Verificación: activos ${before.assets}→${after.assets}, archivos ${before.blobs}→${after.blobs}, sin proyecto ${orphan}. Los datos originales están en la copia interna; no borres la app y contacta a soporte con el respaldo.`);
+          throw new Error(`Check failed: assets ${before.assets}→${after.assets}, files ${before.blobs}→${after.blobs}, without project ${orphan}. The original data is in the internal copy; do not delete the app and contact support with the backup.`);
         }
         document.body.classList.remove(NAV_HIDE);
         resolve(true);
       } catch (e) {
         console.error(e);
-        say('m-msg', 'bad', 'No se pudo actualizar: ' + (e && e.message ? e.message : e) + ' Tus datos siguen como estaban. Cierra otras ventanas de la app y vuelve a intentar.');
+        say('m-msg', 'bad', 'Could not update: ' + (e && e.message ? e.message : e) + ' Your data is unchanged. Close other windows of the app and try again.');
         try { await db.setLegacyMode(true); } catch (_) { /* ignore */ }
         busy = false; $('m-backup').disabled = false; $('m-go').disabled = false;
       }

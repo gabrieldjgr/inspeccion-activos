@@ -23,7 +23,7 @@ export async function exportBackup(h, onProgress, { projectId = null } = {}) {
   const nowD = new Date();
   const version = await db.currentVersion();
   const deviceId = h.state.deviceId || (await db.getSetting('device_id', null));
-  const device8 = String(deviceId || 'sin-id').slice(0, 8);
+  const device8 = String(deviceId || 'no-id').slice(0, 8);
   const keys = version < 2 ? SETTINGS_V1 : SETTINGS_V2;
   const settings = {};
   for (const k of keys) { const v = await db.getSetting(k, undefined); if (v !== undefined) settings[k] = v; }
@@ -39,7 +39,7 @@ export async function exportBackup(h, onProgress, { projectId = null } = {}) {
   assets.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   for (let i = 0; i < assets.length; i++) {
     const a = assets[i];
-    onProgress?.(i, assets.length, 'Respaldo');
+    onProgress?.(i, assets.length, 'Backup');
     const dir = `activos/${a.id}/`;
     const [photos, thumbs, audios] = await Promise.all([getMedia(a.id, 'photo'), getMedia(a.id, 'thumb'), getMedia(a.id, 'audio')]);
     const pMeta = []; const tMeta = []; const aMeta = [];
@@ -49,7 +49,7 @@ export async function exportBackup(h, onProgress, { projectId = null } = {}) {
     for (const x of audios) { const f = `audio_${x.uid}.${extOf(x, 'webm')}`; aMeta.push(metaOf(x, f)); files.push([dir + f, x]); }
     w.addText(dir + 'activo.json', JSON.stringify({ asset: a, photos: pMeta, thumbs: tMeta, audios: aMeta }, null, 2));
     for (const [name, rec] of files) w.addStored(name, await readBlobBytes(rec));
-    onProgress?.(i + 1, assets.length, 'Respaldo');
+    onProgress?.(i + 1, assets.length, 'Backup');
   }
   // Building media (v0.3 F2): owner = building id. Building data itself is in backup.json.
   if (version >= 2) {
@@ -69,8 +69,8 @@ export async function exportBackup(h, onProgress, { projectId = null } = {}) {
   const chunks = await w.finish();
   const blob = new Blob(chunks, { type: 'application/zip' });
   chunks.length = 0;
-  const who = one ? 'proyecto-' + String(projects[0]?.name || 'x').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 30) : device8;
-  return { blob, name: `respaldo_${who}_${fileStamp(nowD)}.zip`, nAssets: assets.length };
+  const who = one ? 'project-' + String(projects[0]?.name || 'x').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 30) : device8;
+  return { blob, name: `backup_${who}_${fileStamp(nowD)}.zip`, nAssets: assets.length };
 }
 
 // Merge the master data of a backup into the DB. Returns { buildingIdFor(asset), projectIdFor(asset) }.
@@ -131,13 +131,13 @@ export async function importBackup(file, h, onProgress) {
   const res = { assets: 0, skipped: 0, projects: 0, buildings: 0, departments: 0, settings: 0, errors: [] };
   let files;
   try { files = unzipSync(new Uint8Array(await file.arrayBuffer())); } catch (e) {
-    if (isMemoryError(e)) throw new Error('No hay memoria suficiente para abrir este respaldo. Genera respaldos más pequeños o usa un dispositivo con más memoria.');
-    throw new Error('El archivo no es un ZIP válido o está dañado.');
+    if (isMemoryError(e)) throw new Error('Not enough memory to open this backup. Create smaller backups or use a device with more memory.');
+    throw new Error('The file is not a valid ZIP or is corrupted.');
   }
-  if (!files['backup.json']) throw new Error('El ZIP no contiene backup.json: no es un respaldo de esta app.');
+  if (!files['backup.json']) throw new Error('The ZIP does not contain backup.json: it is not a backup from this app.');
   let backup;
-  try { backup = JSON.parse(strFromU8(files['backup.json'])); } catch (_) { throw new Error('backup.json está dañado.'); }
-  if (!backup || (backup.schema_version !== 1 && backup.schema_version !== 2)) throw new Error('Versión de respaldo no compatible (schema_version ' + backup?.schema_version + '). Actualiza la app.');
+  try { backup = JSON.parse(strFromU8(files['backup.json'])); } catch (_) { throw new Error('backup.json is corrupted.'); }
+  if (!backup || (backup.schema_version !== 1 && backup.schema_version !== 2)) throw new Error('Unsupported backup version (schema_version ' + backup?.schema_version + '). Update the app.');
 
   const map = await restoreMasterData(backup, h, res);
 
@@ -151,7 +151,7 @@ export async function importBackup(file, h, onProgress) {
     try {
       const doc = JSON.parse(strFromU8(files[key]));
       const src = doc.asset;
-      if (!src || !src.id || (src.status !== 'saved' && src.status !== 'draft')) throw new Error('registro inválido');
+      if (!src || !src.id || (src.status !== 'saved' && src.status !== 'draft')) throw new Error('invalid record');
       const a = { ...src, project_id: map.projectIdFor(src), building_id: map.buildingIdFor(src) };
       if (a.seq > maxSeq) maxSeq = a.seq;
       const cur = await db.get('assets', a.id);
@@ -160,7 +160,7 @@ export async function importBackup(file, h, onProgress) {
       for (const [kind, list] of [['photo', doc.photos], ['thumb', doc.thumbs], ['audio', doc.audios]]) {
         for (const m of list || []) {
           const bytes = files[dir + m.file];
-          if (!bytes) { res.errors.push(`${a.id.slice(0, 8)}: falta el archivo ${m.file}.`); continue; }
+          if (!bytes) { res.errors.push(`${a.id.slice(0, 8)}: missing file ${m.file}.`); continue; }
           const { file: _f, ...rec } = m;
           blobs.push({ ...rec, id: blobId(kind, a.id, m.uid), asset_id: a.id, kind, blob: new Blob([bytes], { type: m.mime_type || '' }) });
         }
@@ -169,7 +169,7 @@ export async function importBackup(file, h, onProgress) {
       res.assets++;
     } catch (e) {
       res.errors.push(`${key}: ${e.message}`);
-      if (isMemoryError(e)) { res.errors.push('Memoria insuficiente: se detuvo la restauración.'); break; }
+      if (isMemoryError(e)) { res.errors.push('Not enough memory: the restore was stopped.'); break; }
     }
   }
   // Building media: added if missing (blob ids are unique), owner remapped like the assets' building_id.
@@ -183,7 +183,7 @@ export async function importBackup(file, h, onProgress) {
       for (const [kind, list] of [['photo', doc.photos], ['thumb', doc.thumbs], ['audio', doc.audios]]) {
         for (const m of list || []) {
           const bytes = files[dir + m.file];
-          if (!bytes) { res.errors.push(`Edificio ${owner.slice(0, 8)}: falta el archivo ${m.file}.`); continue; }
+          if (!bytes) { res.errors.push(`Building ${owner.slice(0, 8)}: missing file ${m.file}.`); continue; }
           const id = blobId(kind, owner, m.uid);
           if (await db.get('blobs', id)) continue;
           const { file: _f, ...rec } = m;
@@ -223,44 +223,44 @@ export async function viewExport($app, h) {
   const nDrafts = (await db.countByProject('assets', pid)) - s0.total;
 
   $app.innerHTML = `
-    <h1>Exportar</h1>
+    <h1>Export</h1>
     <div class="card">
       <dl class="kv">
-        <dt>Activos guardados</dt><dd id="x-total">${s0.total}</dd>
-        <dt>Pendientes de exportar</dt><dd id="x-pending"><strong>${s0.pending}</strong></dd>
-        <dt>Ya exportados</dt><dd id="x-done">${s0.exported}</dd>
+        <dt>Saved assets</dt><dd id="x-total">${s0.total}</dd>
+        <dt>Pending export</dt><dd id="x-pending"><strong>${s0.pending}</strong></dd>
+        <dt>Already exported</dt><dd id="x-done">${s0.exported}</dd>
       </dl>
       <p class="muted small" id="x-space"></p>
-      ${nDrafts ? `<p class="muted">${nDrafts} borrador${nDrafts === 1 ? '' : 'es'} sin guardar no se exportan en el ZIP (sí van en el respaldo completo).</p>` : ''}
+      ${nDrafts ? `<p class="muted">${nDrafts} unsaved draft${nDrafts === 1 ? '' : 's'} not exported in the ZIP (they are included in the full backup).</p>` : ''}
     </div>
     <div class="card">
-      <h2 class="x-h">Exportar para procesar con IA</h2>
-      <p class="muted small">ZIP ordenado por edificio → activo, con índice (JSON y CSV) e instrucciones para la IA (README_IA.md) dentro.</p>
-      <label for="x-scope">Alcance</label>
+      <h2 class="x-h">Export for AI processing</h2>
+      <p class="muted small">ZIP organized by building → asset, with an index (JSON and CSV) and instructions for the AI (README_AI.md) inside.</p>
+      <label for="x-scope">Scope</label>
       <select id="x-scope">
-        <option value="pending">Solo lo nuevo o editado (incremental)</option>
-        <option value="all">Todo el proyecto (completo)</option>
-        <option value="building">Un edificio</option>
-        <option value="dates">Rango de fechas</option>
+        <option value="pending">Only new or edited (incremental)</option>
+        <option value="all">Whole project (full)</option>
+        <option value="building">One building</option>
+        <option value="dates">Date range</option>
       </select>
       <div id="x-bld" hidden>
-        <label for="x-bsel">Edificio</label>
-        <select id="x-bsel">${[...buildings].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true })).map(([c, n]) => `<option value="${esc(c)}">${esc(c)} — ${esc(n)}</option>`).join('') || '<option value="">(sin edificios en los activos)</option>'}</select>
+        <label for="x-bsel">Building</label>
+        <select id="x-bsel">${[...buildings].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })).map(([c, n]) => `<option value="${esc(c)}">${esc(c)} — ${esc(n)}</option>`).join('') || '<option value="">(no buildings in the assets)</option>'}</select>
       </div>
       <div id="x-dates" class="row" hidden>
-        <div class="x-field"><label for="x-from">Desde</label><input id="x-from" type="date" max="${today}"></div>
-        <div class="x-field"><label for="x-to">Hasta</label><input id="x-to" type="date" max="${today}" value="${today}"></div>
+        <div class="x-field"><label for="x-from">From</label><input id="x-from" type="date" max="${today}"></div>
+        <div class="x-field"><label for="x-to">To</label><input id="x-to" type="date" max="${today}" value="${today}"></div>
       </div>
-      <label for="x-max">Tamaño máximo por parte</label>
+      <label for="x-max">Maximum size per part</label>
       <select id="x-max">
-        <option value="20">20 MB — correo (Outlook, Gmail)</option>
+        <option value="20">20 MB — email (Outlook, Gmail)</option>
         <option value="200">200 MB</option>
         <option value="500" selected>500 MB</option>
         <option value="1024">1 GB — WhatsApp, Teams, Drive</option>
       </select>
       <p id="x-count" class="muted" role="status"></p>
       <div id="x-review" class="x-review" hidden></div>
-      <div class="row"><button class="btn primary big" id="x-go">Exportar ZIP</button></div>
+      <div class="row"><button class="btn primary big" id="x-go">Export ZIP</button></div>
       <div id="x-prog" class="x-prog" hidden>
         <progress id="x-bar" value="0" max="1"></progress>
         <div id="x-ptext" class="muted" role="status"></div>
@@ -269,19 +269,19 @@ export async function viewExport($app, h) {
       <ul id="x-parts" class="x-parts"></ul>
     </div>
     <div class="card">
-      <h2 class="x-h">Reporte de avance (PDF)</h2>
-      <p class="muted small">Edificios inspeccionados contra pendientes, activos por edificio, piso y departamento, y registros sin foto, sin nota o sin placa. Se comparte directo a WhatsApp, Teams, correo o Drive.</p>
-      <div class="row"><button class="btn primary" id="x-pdf">📄 Compartir reporte</button><button class="btn" id="x-pdfdl">Descargar PDF</button></div>
+      <h2 class="x-h">Progress report (PDF)</h2>
+      <p class="muted small">Buildings inspected vs. pending, assets by building, floor and department, and records with no photo, note or plate. Shares directly to WhatsApp, Teams, email or Drive.</p>
+      <div class="row"><button class="btn primary" id="x-pdf">📄 Share report</button><button class="btn" id="x-pdfdl">Download PDF</button></div>
       <p id="x-pmsg" role="status"></p>
     </div>
     <div class="card">
-      <h2 class="x-h">Respaldo</h2>
-      <label for="x-bscope">Qué respaldar</label>
-      <select id="x-bscope"><option value="project">Solo este proyecto</option><option value="all">Todos los proyectos del teléfono</option></select>
-      <p class="muted small">Copia completa (activos, borradores, edificios, fotos, audios) para recuperar los datos si se pierde el teléfono o pasarlos a otro. Guárdala fuera del teléfono. Con muchas fotos puede tardar y usar bastante memoria.</p>
+      <h2 class="x-h">Backup</h2>
+      <label for="x-bscope">What to back up</label>
+      <select id="x-bscope"><option value="project">This project only</option><option value="all">All projects on this phone</option></select>
+      <p class="muted small">Full copy (assets, drafts, buildings, photos, audio) to recover the data if the phone is lost or to move it to another one. Keep it off the phone. With many photos it can take a while and use a lot of memory.</p>
       <div class="row">
-        <button class="btn" id="x-backup">Crear respaldo completo</button>
-        <button class="btn" id="x-restore">Restaurar respaldo…</button>
+        <button class="btn" id="x-backup">Create full backup</button>
+        <button class="btn" id="x-restore">Restore backup…</button>
       </div>
       <input id="x-file" class="sr" type="file" accept=".zip,application/zip" tabindex="-1">
       <div id="x-bprog" class="x-prog" hidden><progress id="x-bbar" value="0" max="1"></progress><div id="x-bptext" class="muted"></div></div>
@@ -289,14 +289,14 @@ export async function viewExport($app, h) {
       <ul id="x-bparts" class="x-parts"></ul>
     </div>
     <div class="card">
-      <h2 class="x-h">Borrar activos ya exportados de este proyecto</h2>
-      <p class="muted">Libera espacio. Solo borra activos exportados que no se hayan editado después. Esta acción no se puede deshacer.</p>
-      <div class="row"><button class="btn danger" id="x-del">Borrar activos ya exportados</button></div>
+      <h2 class="x-h">Delete already exported assets from this project</h2>
+      <p class="muted">Frees up space. Only deletes exported assets that have not been edited since. This cannot be undone.</p>
+      <div class="row"><button class="btn danger" id="x-del">Delete exported assets</button></div>
       <p id="x-dmsg" role="status"></p>
     </div>`;
 
   const $ = (id) => document.getElementById(id);
-  import('./data.js').then(async ({ projectBytes }) => { const b = await projectBytes(pid); const el = $('x-space'); if (el) el.textContent = `Espacio usado por este proyecto: ${fmtBytes(b.total)} (fotos ${fmtBytes(b.photo)}, audios ${fmtBytes(b.audio)}).`; }).catch(() => {});
+  import('./data.js').then(async ({ projectBytes }) => { const b = await projectBytes(pid); const el = $('x-space'); if (el) el.textContent = `Space used by this project: ${fmtBytes(b.total)} (photos ${fmtBytes(b.photo)}, audio ${fmtBytes(b.audio)}).`; }).catch(() => {});
   const buttons = ['x-go', 'x-backup', 'x-restore', 'x-del', 'x-pdf', 'x-pdfdl'];
   const setBusy = (b) => { busy = b; buttons.forEach((i) => { $(i).disabled = b; }); };
   const say = (id, cls, text) => { const el = $(id); el.className = cls || ''; el.textContent = text; };
@@ -320,17 +320,17 @@ export async function viewExport($app, h) {
     try {
       const r = await reviewExport(h.state.project, currentScope());
       if (token !== reviewToken) return;
-      $('x-count').textContent = `Se exportarán ${r.assets} activo${r.assets === 1 ? '' : 's'} y ${r.buildings} edificio${r.buildings === 1 ? '' : 's'} con datos de campo.`;
+      $('x-count').textContent = `${r.assets} asset${r.assets === 1 ? '' : 's'} and ${r.buildings} building${r.buildings === 1 ? '' : 's'} with field data will be exported.`;
       const items = [];
-      if (r.noPhoto) items.push(`<li><a href="#/?f=nophoto">${r.noPhoto} activo${r.noPhoto === 1 ? '' : 's'} sin foto</a></li>`);
-      if (r.noNote) items.push(`<li><a href="#/?f=nonote">${r.noNote} sin nota (ni texto ni voz)</a></li>`);
-      if (r.preNotInspected) items.push(`<li><a href="#/?f=toinspect">${r.preNotInspected} precargado${r.preNotInspected === 1 ? '' : 's'} sin marcar como inspeccionado${r.preNotInspected === 1 ? '' : 's'}</a></li>`);
-      if (r.noPlate) items.push(`<li>${r.noPlate} con fotos pero ninguna marcada como <strong>placa</strong></li>`);
-      if (r.bNoPhoto) items.push(`<li><a href="#/edificios">${r.bNoPhoto} edificio${r.bNoPhoto === 1 ? '' : 's'} sin foto</a></li>`);
-      if (r.bNotInspected) items.push(`<li><a href="#/edificios">${r.bNotInspected} edificio${r.bNotInspected === 1 ? '' : 's'} sin marcar como inspeccionado${r.bNotInspected === 1 ? '' : 's'}</a></li>`);
+      if (r.noPhoto) items.push(`<li><a href="#/?f=nophoto">${r.noPhoto} asset${r.noPhoto === 1 ? '' : 's'} without photo</a></li>`);
+      if (r.noNote) items.push(`<li><a href="#/?f=nonote">${r.noNote} without note (no text or voice)</a></li>`);
+      if (r.preNotInspected) items.push(`<li><a href="#/?f=toinspect">${r.preNotInspected} preloaded asset${r.preNotInspected === 1 ? '' : 's'} not marked as inspected</a></li>`);
+      if (r.noPlate) items.push(`<li>${r.noPlate} with photos but none tagged as <strong>plate</strong></li>`);
+      if (r.bNoPhoto) items.push(`<li><a href="#/edificios">${r.bNoPhoto} building${r.bNoPhoto === 1 ? '' : 's'} without photo</a></li>`);
+      if (r.bNotInspected) items.push(`<li><a href="#/edificios">${r.bNotInspected} building${r.bNotInspected === 1 ? '' : 's'} not marked as inspected</a></li>`);
       const box = $('x-review');
       box.hidden = !items.length;
-      box.innerHTML = items.length ? `<strong>Antes de exportar, revisa:</strong><ul>${items.join('')}</ul><p class="muted small">No impide exportar; la IA recibirá estos avisos en cada registro.</p>` : '';
+      box.innerHTML = items.length ? `<strong>Before exporting, review:</strong><ul>${items.join('')}</ul><p class="muted small">This does not block the export; the AI will receive these warnings in each record.</p>` : '';
     } catch (e) { console.error(e); }
   }
   const onScope = () => {
@@ -344,11 +344,11 @@ export async function viewExport($app, h) {
   const addPartRow = (ul, name, blob, extra = '') => {
     const li = document.createElement('li');
     li.innerHTML = `<span class="x-pname">${esc(name)}</span><span class="muted">${fmtBytes(blob.size)}${extra ? ' · ' + esc(extra) : ''}</span>`;
-    const dl = document.createElement('button'); dl.className = 'btn'; dl.textContent = 'Descargar';
+    const dl = document.createElement('button'); dl.className = 'btn'; dl.textContent = 'Download';
     dl.onclick = () => download(name, blob);
     li.append(dl);
     if (canShare(blob, name)) {
-      const sh = document.createElement('button'); sh.className = 'btn'; sh.textContent = 'Compartir';
+      const sh = document.createElement('button'); sh.className = 'btn'; sh.textContent = 'Share';
       sh.onclick = async () => {
         try { await navigator.share({ files: [new File([blob], name, { type: 'application/zip' })], title: name }); } catch (e) { if (e && e.name !== 'AbortError') reportError(e); }
       };
@@ -357,23 +357,23 @@ export async function viewExport($app, h) {
       // Android Chrome cannot share .zip files from a web app: explain the two-step path once.
       const p = document.createElement('p');
       p.className = 'muted small x-sharehelp';
-      p.innerHTML = 'Este teléfono no permite compartir ZIP directo desde la app. Toca <strong>Descargar</strong> y luego, en WhatsApp, Teams u Outlook: <strong>Adjuntar → Documento → Descargas</strong>. En Drive: <strong>+ → Subir</strong>.';
+      p.innerHTML = 'This phone cannot share a ZIP directly from the app. Tap <strong>Download</strong> and then, in WhatsApp, Teams or Outlook: <strong>Attach → Document → Downloads</strong>. In Drive: <strong>+ → Upload</strong>.';
       ul.after(p);
     }
     ul.append(li);
   };
 
   const failText = (e) => (isMemoryError(e)
-    ? 'No hay memoria o espacio suficiente para generar el archivo. Elige un tamaño máximo por parte más chico (200 MB), exporta un edificio o un rango de fechas menor, y cierra otras pestañas.'
-    : 'Error al exportar: ' + (e && e.message ? e.message : e));
+    ? 'Not enough memory or space to create the file. Choose a smaller maximum size per part (200 MB), export one building or a shorter date range, and close other tabs.'
+    : 'Export error: ' + (e && e.message ? e.message : e));
 
   // ---- export ZIP
   $('x-go').onclick = async () => {
     if (busy) return;
     $('x-parts').innerHTML = ''; say('x-msg', '', '');
     const scope = currentScope();
-    if (scope.type === 'building' && !scope.building_code) { say('x-msg', 'bad', 'Elige un edificio.'); return; }
-    if (scope.type === 'dates' && scope.from && scope.to && scope.from > scope.to) { say('x-msg', 'bad', 'La fecha "Desde" es posterior a "Hasta".'); return; }
+    if (scope.type === 'building' && !scope.building_code) { say('x-msg', 'bad', 'Choose a building.'); return; }
+    if (scope.type === 'dates' && scope.from && scope.to && scope.from > scope.to) { say('x-msg', 'bad', 'The "From" date is after "To".'); return; }
     setBusy(true);
     $('x-prog').hidden = false;
     const bar = $('x-bar');
@@ -381,17 +381,17 @@ export async function viewExport($app, h) {
     try {
       const r = await exportForAI(h, {
         scope, maxPartBytes: Number($('x-max').value) * 1048576,
-        onProgress: (d, t, label) => { bar.max = t; bar.value = d; $('x-ptext').textContent = d >= t ? `Registro ${t} de ${t}` : `Registro ${Math.min(d + 1, t)} de ${t} · ${label}`; },
-        onPart: (p) => { nParts++; addPartRow($('x-parts'), p.name, p.blob, `${p.nAssets} activo${p.nAssets === 1 ? '' : 's'}${p.nBuildings ? ` + ${p.nBuildings} edificio${p.nBuildings === 1 ? '' : 's'}` : ''} · parte ${p.n} de ${p.total}`); }
+        onProgress: (d, t, label) => { bar.max = t; bar.value = d; $('x-ptext').textContent = d >= t ? `Record ${t} of ${t}` : `Record ${Math.min(d + 1, t)} of ${t} · ${label}`; },
+        onPart: (p) => { nParts++; addPartRow($('x-parts'), p.name, p.blob, `${p.nAssets} asset${p.nAssets === 1 ? '' : 's'}${p.nBuildings ? ` + ${p.nBuildings} building${p.nBuildings === 1 ? '' : 's'}` : ''} · part ${p.n} of ${p.total}`); }
       });
-      if (!r.parts) say('x-msg', 'muted', 'No hay activos ni edificios que coincidan con el alcance elegido.');
+      if (!r.parts) say('x-msg', 'muted', 'No assets or buildings match the chosen scope.');
       else {
         bar.value = bar.max;
-        say('x-msg', 'ok', `Listo: ${r.assets} activo${r.assets === 1 ? '' : 's'}${r.buildings ? ` y ${r.buildings} edificio${r.buildings === 1 ? '' : 's'}` : ''} en ${r.parts} parte${r.parts === 1 ? '' : 's'}. Descarga o comparte cada parte (se marcaron como exportados).`);
+        say('x-msg', 'ok', `Done: ${r.assets} asset${r.assets === 1 ? '' : 's'}${r.buildings ? ` and ${r.buildings} building${r.buildings === 1 ? '' : 's'}` : ''} in ${r.parts} part${r.parts === 1 ? '' : 's'}. Download or share each part (they were marked as exported).`);
       }
     } catch (e) {
       console.error(e);
-      say('x-msg', 'bad', failText(e) + (nParts ? ` Las ${nParts} parte(s) anteriores quedaron listas abajo.` : ''));
+      say('x-msg', 'bad', failText(e) + (nParts ? ` The ${nParts} earlier part(s) are ready below.` : ''));
     } finally {
       setBusy(false);
       await refreshStats().catch(() => {});
@@ -401,24 +401,24 @@ export async function viewExport($app, h) {
   // ---- progress report
   const pdfBtn = async (download) => {
     if (busy) return;
-    setBusy(true); say('x-pmsg', 'muted', 'Generando reporte…');
+    setBusy(true); say('x-pmsg', 'muted', 'Generating report…');
     try {
       const { shareReport } = await import('./report.js');
       const how = await shareReport(h, { download });
-      say('x-pmsg', 'ok', how === 'shared' ? 'Reporte compartido ✓' : how === 'cancelled' ? '' : 'Reporte descargado ✓ (revisa Descargas)');
-    } catch (e) { console.error(e); say('x-pmsg', 'bad', 'No se pudo generar el reporte: ' + (e && e.message ? e.message : e)); } finally { setBusy(false); }
+      say('x-pmsg', 'ok', how === 'shared' ? 'Report shared ✓' : how === 'cancelled' ? '' : 'Report downloaded ✓ (check Downloads)');
+    } catch (e) { console.error(e); say('x-pmsg', 'bad', 'Could not generate the report: ' + (e && e.message ? e.message : e)); } finally { setBusy(false); }
   };
   $('x-pdf').onclick = () => pdfBtn(false);
   $('x-pdfdl').onclick = () => pdfBtn(true);
 
   // ---- backup
-  const bprog = (d, t, label) => { $('x-bprog').hidden = false; $('x-bbar').max = Math.max(t, 1); $('x-bbar').value = d; $('x-bptext').textContent = `${label}: activo ${Math.min(d + 1, t)} de ${t}`; };
+  const bprog = (d, t, label) => { $('x-bprog').hidden = false; $('x-bbar').max = Math.max(t, 1); $('x-bbar').value = d; $('x-bptext').textContent = `${label}: asset ${Math.min(d + 1, t)} of ${t}`; };
   $('x-backup').onclick = async () => {
     if (busy) return;
     setBusy(true); $('x-bparts').innerHTML = ''; say('x-bmsg', '', '');
     try {
       const r = await exportBackup(h, bprog, { projectId: $('x-bscope').value === 'project' ? pid : null });
-      say('x-bmsg', 'ok', `Respaldo listo (${r.nAssets} activos). Guárdalo fuera del teléfono.`);
+      say('x-bmsg', 'ok', `Backup ready (${r.nAssets} assets). Keep it off the phone.`);
       const now = nowIso();
       if ($('x-bscope').value === 'project') await db.setSetting(`last_backup|${pid}`, now);
       else for (const p of await db.getAll('projects')) await db.setSetting(`last_backup|${p.id}`, now);
@@ -429,15 +429,15 @@ export async function viewExport($app, h) {
   $('x-file').onchange = async () => {
     const f = $('x-file').files[0];
     if (!f || busy) return;
-    if (!(await confirmDlg('Restaurar respaldo', `<p>Se fusionará <strong>${esc(f.name)}</strong> (${fmtBytes(f.size)}) con los datos de este dispositivo. Un respaldo de la versión anterior (sin proyectos) se carga en el proyecto activo. Si un activo ya existe se conserva la versión más reciente. No se cambia el ID de este dispositivo.</p>`, 'Restaurar'))) return;
+    if (!(await confirmDlg('Restore backup', `<p><strong>${esc(f.name)}</strong> (${fmtBytes(f.size)}) will be merged with the data on this device. A backup from the previous version (no projects) is loaded into the active project. If an asset already exists, the most recent version is kept. This device's ID does not change.</p>`, 'Restore'))) return;
     setBusy(true); say('x-bmsg', '', '');
     try {
       const r = await importBackup(f, h, bprog);
       $('x-bprog').hidden = true;
       await h.refreshProject();
-      const lines = [`Activos restaurados: ${r.assets}`, `Activos omitidos (ya tenías una versión igual o más reciente): ${r.skipped}`, `Proyectos agregados: ${r.projects}`, `Edificios agregados: ${r.buildings}`, `Departamentos agregados: ${r.departments}`, `Ajustes restaurados: ${r.settings}`];
+      const lines = [`Assets restored: ${r.assets}`, `Assets skipped (you already had the same or a newer version): ${r.skipped}`, `Projects added: ${r.projects}`, `Buildings added: ${r.buildings}`, `Departments added: ${r.departments}`, `Settings restored: ${r.settings}`];
       say('x-bmsg', r.errors.length ? 'bad' : 'ok', lines.join(' · '));
-      if (r.errors.length) await ask('Restauración con avisos', `<p>${lines.map(esc).join('<br>')}</p><p class="bad">Problemas:</p><ul>${r.errors.slice(0, 30).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`, [{ label: 'Cerrar', value: null, cls: 'primary' }]);
+      if (r.errors.length) await ask('Restore with warnings', `<p>${lines.map(esc).join('<br>')}</p><p class="bad">Problems:</p><ul>${r.errors.slice(0, 30).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`, [{ label: 'Close', value: null, cls: 'primary' }]);
     } catch (e) { console.error(e); say('x-bmsg', 'bad', e && e.message ? e.message : String(e)); } finally {
       setBusy(false);
       await refreshStats().catch(() => {});
@@ -450,10 +450,10 @@ export async function viewExport($app, h) {
     setBusy(true); say('x-dmsg', '', '');
     try {
       const targets = (await getSavedAssets(pid)).filter((a) => a.exported_at && !isPending(a));
-      if (!targets.length) { say('x-dmsg', 'muted', 'No hay activos exportados para borrar.'); return; }
-      const ok1 = await confirmDlg('Borrar activos exportados', `<p>Se borrarán <strong>${targets.length}</strong> activo${targets.length === 1 ? '' : 's'} ya exportado${targets.length === 1 ? '' : 's'} de este dispositivo, con sus fotos y audios.</p><p class="muted">Los activos editados después de exportar o sin exportar no se tocan.</p>`, 'Continuar', 'danger');
+      if (!targets.length) { say('x-dmsg', 'muted', 'There are no exported assets to delete.'); return; }
+      const ok1 = await confirmDlg('Delete exported assets', `<p><strong>${targets.length}</strong> already exported asset${targets.length === 1 ? '' : 's'} will be deleted from this device, with their photos and audio.</p><p class="muted">Assets edited after export, or not yet exported, are not touched.</p>`, 'Continue', 'danger');
       if (!ok1) return;
-      const ok2 = await confirmDlg('Última confirmación', `<p class="bad"><strong>Esto es irreversible.</strong> Se eliminarán de forma permanente ${targets.length} activo${targets.length === 1 ? '' : 's'} con todas sus fotos y audios. Asegúrate de haber descargado o compartido los ZIP exportados.</p>`, 'Sí, borrar definitivamente', 'danger');
+      const ok2 = await confirmDlg('Final confirmation', `<p class="bad"><strong>This cannot be undone.</strong> ${targets.length} asset${targets.length === 1 ? '' : 's'} will be permanently deleted with all their photos and audio. Make sure you have downloaded or shared the exported ZIPs.</p>`, 'Yes, delete permanently', 'danger');
       if (!ok2) return;
       let n = 0;
       for (const a of targets) {
@@ -462,8 +462,8 @@ export async function viewExport($app, h) {
         if (!cur || !cur.exported_at || isPending(cur)) continue;
         await deleteAsset(a.id); n++;
       }
-      say('x-dmsg', 'ok', `Se borraron ${n} activo${n === 1 ? '' : 's'}.`);
-    } catch (e) { console.error(e); say('x-dmsg', 'bad', 'No se pudo borrar: ' + (e && e.message ? e.message : e)); } finally {
+      say('x-dmsg', 'ok', `Deleted ${n} asset${n === 1 ? '' : 's'}.`);
+    } catch (e) { console.error(e); say('x-dmsg', 'bad', 'Could not delete: ' + (e && e.message ? e.message : e)); } finally {
       setBusy(false);
       await refreshStats().catch(() => {});
     }

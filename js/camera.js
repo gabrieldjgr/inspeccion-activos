@@ -17,27 +17,27 @@ function el(tag, props = {}, ...kids) {
 
 function cameraError(e) {
   const n = e && e.name;
-  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Permiso de cámara denegado.';
-  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No se encontró una cámara.';
-  if (n === 'NotReadableError') return 'La cámara está en uso por otra aplicación.';
-  return 'No se pudo abrir la cámara rápida' + (e && e.message ? ` (${e.message})` : '') + '.';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Camera permission denied.';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No camera found.';
+  if (n === 'NotReadableError') return 'The camera is in use by another app.';
+  return 'Could not open the quick camera' + (e && e.message ? ` (${e.message})` : '') + '.';
 }
 
 async function grabFrame(video) {
   const w = video.videoWidth; const h = video.videoHeight;
-  if (!w || !h) throw new Error('La cámara aún no está lista.');
+  if (!w || !h) throw new Error('The camera is not ready yet.');
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   c.getContext('2d').drawImage(video, 0, 0, w, h);
   const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
   c.width = c.height = 0;
-  if (!blob) throw new Error('No se pudo capturar la imagen.');
+  if (!blob) throw new Error('Could not capture the image.');
   return blob;
 }
 
 // Resolves when the user closes the camera. Throws (before showing anything) if the camera cannot open.
 export async function openQuickCamera({ tag = null, onShot }) {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Este navegador no permite la cámara dentro de la app.');
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not allow the in-app camera.');
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 4096 }, height: { ideal: 3072 } } });
@@ -57,18 +57,18 @@ export async function openQuickCamera({ tag = null, onShot }) {
     const video = el('video', { class: 'qc-video', autoplay: '', playsinline: '', muted: '' });
     video.muted = true; video.srcObject = stream;
     const flash = el('div', { class: 'qc-flash' });
-    const count = el('span', { class: 'qc-count', text: '0 fotos' });
+    const count = el('span', { class: 'qc-count', text: '0 photos' });
     const msg = el('div', { class: 'qc-msg', role: 'status' });
-    const done = el('button', { type: 'button', class: 'btn qc-done', text: 'Listo' });
-    const torch = el('button', { type: 'button', class: 'btn qc-torch', text: '🔦', 'aria-label': 'Linterna' });
+    const done = el('button', { type: 'button', class: 'btn qc-done', text: 'Done' });
+    const torch = el('button', { type: 'button', class: 'btn qc-torch', text: '🔦', 'aria-label': 'Flashlight' });
     torch.hidden = !caps.torch;
-    const mFoto = el('button', { type: 'button', class: 'btn qc-mode', text: 'Foto' });
-    const mPlaca = el('button', { type: 'button', class: 'btn qc-mode', text: '🔎 Placa' });
-    const shutter = el('button', { type: 'button', class: 'qc-shutter', 'aria-label': 'Tomar foto' });
+    const mFoto = el('button', { type: 'button', class: 'btn qc-mode', text: 'Photo' });
+    const mPlaca = el('button', { type: 'button', class: 'btn qc-mode', text: '🔎 Plate' });
+    const shutter = el('button', { type: 'button', class: 'qc-shutter', 'aria-label': 'Take photo' });
     const paintMode = () => { mFoto.classList.toggle('on', mode !== 'placa'); mPlaca.classList.toggle('on', mode === 'placa'); shutter.classList.toggle('placa', mode === 'placa'); };
     mFoto.onclick = () => { mode = null; paintMode(); };
     mPlaca.onclick = () => { mode = 'placa'; paintMode(); };
-    const dlg = el('dialog', { class: 'qc', 'aria-label': 'Cámara rápida' },
+    const dlg = el('dialog', { class: 'qc', 'aria-label': 'Quick camera' },
       el('div', { class: 'qc-top' }, count, torch, done),
       el('div', { class: 'qc-stage' }, video, flash),
       msg,
@@ -98,10 +98,10 @@ export async function openQuickCamera({ tag = null, onShot }) {
         const t = mode;
         onShot(new File([blob], `camara_${Date.now()}.jpg`, { type: blob.type || 'image/jpeg', lastModified: Date.now() }), t);
         shots++;
-        count.textContent = `${shots} foto${shots === 1 ? '' : 's'}`;
+        count.textContent = `${shots} photo${shots === 1 ? '' : 's'}`;
         msg.textContent = '';
       } catch (e) {
-        msg.textContent = 'No se pudo tomar la foto: ' + (e.message || e.name);
+        msg.textContent = 'Could not take the photo: ' + (e.message || e.name);
       } finally { busy = false; shutter.disabled = false; }
     };
     dlg.showModal();
