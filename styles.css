@@ -341,5 +341,6 @@ details.bsec > :not(summary) { margin-left: 16px; margin-right: 16px; }
 .mp-item input { width: 24px; height: 24px; flex: 0 0 auto; accent-color: var(--primary); }
 .mp-item span { flex: 1; min-width: 0; }
 .mp-item small { color: var(--muted); font-weight: 700; }
+.mp-sub { display: block; font-style: normal; font-weight: 500; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
 .mp-item.on { border-color: var(--primary); background: var(--primary-soft); }
 @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
