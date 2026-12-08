@@ -9,6 +9,9 @@ import { addTombstone } from './ai-export.js';
 import { buildingStatus } from './bldg-schema.js';
 
 let cleanup = null;
+// Ordered ids of the asset list as last shown (same filters and sort), for swiping between assets.
+let navList = null; // { pid, ids }
+let navDir = 0;     // direction of the last swipe, for the slide-in animation
 export function leave() { if (cleanup) { const c = cleanup; cleanup = null; try { c(); } catch (e) { console.error(e); } } }
 
 const normSearch = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -241,6 +244,7 @@ export async function viewAssetForm(h, id) {
   let dirtyNotes = false;
   let timer = null;
   const mounts = [];
+  const navAt = wasSaved && navList && navList.pid === a.project_id ? navList.ids.indexOf(a.id) : -1;
   const prev = !wasSaved && h.state.lastSaved && h.state.lastSaved.project_id === a.project_id && h.state.lastSaved.id !== a.id ? h.state.lastSaved : null;
 
   const persist = () => {
@@ -256,7 +260,12 @@ export async function viewAssetForm(h, id) {
         <span class="ps-ok">✓</span>
         <span class="ps-txt"><small>Previous saved</small><strong>${h.esc(prev.label)}</strong><span>${prev.photos} 📷 · ${prev.audios} 🎙${prev.photos ? '' : ' · <b class="warn-t">no photo</b>'}</span></span>
         <a class="btn ps-btn" href="#/activo?id=${h.esc(prev.id)}">Open</a>
-        <button class="btn ps-btn" id="ps-copy">⧉ Copiar</button>
+        <button class="btn ps-btn" id="ps-copy">⧉ Copy</button>
+      </div>` : ''}
+    ${navAt >= 0 ? `<div class="anav" role="group" aria-label="Browse assets">
+        <button type="button" class="btn anav-b" id="an-prev" aria-label="Previous asset"${navAt > 0 ? '' : ' disabled'}>‹</button>
+        <span class="anav-pos muted small">${navAt + 1} of ${navList.ids.length} · swipe ⇆</span>
+        <button type="button" class="btn anav-b" id="an-next" aria-label="Next asset"${navAt < navList.ids.length - 1 ? '' : ' disabled'}>›</button>
       </div>` : ''}
     <h1 class="asset-h1">${h.esc(wasSaved ? assetLabel(a) : 'New asset')}${wasSaved ? '' : ' <span class="muted tag">draft</span>'}</h1>
     ${a.preloaded ? `<div class="card pre-card" id="pre-card"></div>` : ''}
@@ -321,12 +330,54 @@ export async function viewAssetForm(h, id) {
   try { mounts.push(await mountPhotos($('#slot-photos'), a, { quality, cameraMode })); } catch (e) { $('#slot-photos').innerHTML = `<p class="bad">Could not load the photos module: ${h.esc(e.message)}</p>`; }
   try { mounts.push(await mountAudio($('#slot-audio'), a)); } catch (e) { $('#slot-audio').innerHTML = `<p class="bad">Could not load the audio module: ${h.esc(e.message)}</p>`; }
 
+  // Browse the list without going back: arrows, horizontal swipe, or ←/→ keys on a computer.
+  let swipe = null;
+  const goTo = async (delta) => {
+    const i = navAt + delta;
+    if (navAt < 0 || i < 0 || i >= navList.ids.length || gone) return;
+    await flushNotes(); await chain;
+    const next = navList.ids[i];
+    h.state.highlight = next; // back to the list lands on the asset seen last
+    if (i >= filters.limit) filters.limit = Math.ceil((i + 1) / 50) * 50;
+    navDir = delta;
+    location.replace('#/activo?id=' + encodeURIComponent(next)); // replace: "back" still returns to the list
+  };
+  const onTouchStart = (e) => {
+    const t = e.touches[0];
+    swipe = null;
+    if (e.touches.length !== 1 || h.$dlg.open || t.clientX < 24 || t.clientX > window.innerWidth - 24) return; // screen edges = system back gesture
+    if (e.target.closest('input, textarea, select, .ph-grid, .audio-box, .seg, dialog')) return;
+    swipe = { x: t.clientX, y: t.clientY, t: Date.now() };
+  };
+  const onTouchEnd = (e) => {
+    if (!swipe) return;
+    const t = e.changedTouches[0]; const dx = t.clientX - swipe.x; const dy = t.clientY - swipe.y; const dt = Date.now() - swipe.t;
+    swipe = null;
+    if (Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.6 && dt < 800) goTo(dx < 0 ? 1 : -1);
+  };
+  const onKey = (e) => {
+    if (h.$dlg.open || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select')) return;
+    if (e.key === 'ArrowRight') goTo(1); else if (e.key === 'ArrowLeft') goTo(-1);
+  };
+  if (navAt >= 0) {
+    $('#an-prev').onclick = () => goTo(-1);
+    $('#an-next').onclick = () => goTo(1);
+    h.$app.addEventListener('touchstart', onTouchStart, { passive: true });
+    h.$app.addEventListener('touchend', onTouchEnd, { passive: true });
+    document.addEventListener('keydown', onKey);
+    if (navDir) { const cls = navDir > 0 ? 'slide-l' : 'slide-r'; h.$app.classList.add(cls); setTimeout(() => h.$app.classList.remove(cls), 260); }
+  }
+  navDir = 0;
+
   // GPS (optional, never blocks).
   if (!a.gps?.lat && !wasSaved && await db.getSetting('gps_enabled', false) && navigator.geolocation) {
     navigator.geolocation.getCurrentPosition((p) => { if (gone) return; a.gps = { lat: p.coords.latitude, lon: p.coords.longitude, accuracy_m: p.coords.accuracy }; persist(); }, () => {}, { timeout: 5000, maximumAge: 60000 });
   }
 
   cleanup = () => {
+    h.$app.removeEventListener('touchstart', onTouchStart);
+    h.$app.removeEventListener('touchend', onTouchEnd);
+    document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onHide);
     window.removeEventListener('pagehide', flushNotes);
     flushNotes();
@@ -601,6 +652,7 @@ export async function viewHome(h, params) {
     const rows = sortAssets(saved.filter((x) => quickPass(x) && (!filters.b.length || filters.b.includes(x.building_code)) && (!filters.f.length || filters.f.includes(x.floor)) && (!filters.d.length || filters.d.includes(x.department))
       && (!q || normSearch([x.display_id, x.notes, x.building_code, x.building_name, x.department, x.floor, '#' + x.seq, x.typing_input_order ? 'TIO ' + x.typing_input_order : ''].join(' ')).includes(q))), sortLevels);
     if (!rows.length) { $list.innerHTML = `<div class="card empty-state"><span class="big-emoji">${saved.length ? '🔍' : '📋'}</span><strong>${saved.length ? 'No asset matches' : 'No assets yet'}</strong><p class="muted">${saved.length ? 'Try other filters or clear the search.' : 'Tap “+ New asset” to record the first one.'}</p></div>`; return; }
+    navList = { pid, ids: rows.map((x) => x.id) };
     const page = rows.slice(0, filters.limit);
     $list.innerHTML = `<p class="muted small list-count">${rows.length} asset${rows.length === 1 ? '' : 's'}</p><ul class="assets">${page.map((x) => {
       const c = countsOf(media, x.id);

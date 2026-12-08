@@ -2,7 +2,7 @@
 
 App web instalable para registrar activos en campo, 100 % offline después de la primera carga. Sitio estático (HTML + CSS + JS, sin build) pensado para GitHub Pages. La especificación completa está en `BRIEF_App_Inspeccion_Activos.md`.
 
-**Estado: v0.3.10 — app en inglés y filtros de selección múltiple; la lista conserva su posición al volver de un activo; orden configurable de la lista y activos precargados (M&E) además del plan v0.3 completo: F0 (proyectos), F1 (captura rápida), F2 (edificios), F3 (plantilla e importación), F4 (exportación para IA), F5 (reporte PDF) y F6 (pulido, temas y proyecto de prueba).** Sobre la base v0.2 (registro, fotos, audio, exportación ZIP, respaldo) se agregan proyectos, código de valuador, paquete de proyecto y la migración segura de los datos existentes. Verificado en Chromium de escritorio con pruebas automatizadas (migración v1→v2 con datos reales de v0.2.2, fallo simulado a mitad de la migración, aislamiento entre proyectos, paquetes y restauración de respaldos v1/v2). **Sin probar aún en dispositivo real:** cámara, micrófono, compartir y modo avión (ver pruebas manuales abajo).
+**Estado: v0.3.11 — pasar al activo anterior o siguiente desde la ficha; app en inglés y filtros de selección múltiple; la lista conserva su posición al volver de un activo; orden configurable de la lista y activos precargados (M&E) además del plan v0.3 completo: F0 (proyectos), F1 (captura rápida), F2 (edificios), F3 (plantilla e importación), F4 (exportación para IA), F5 (reporte PDF) y F6 (pulido, temas y proyecto de prueba).** Sobre la base v0.2 (registro, fotos, audio, exportación ZIP, respaldo) se agregan proyectos, código de valuador, paquete de proyecto y la migración segura de los datos existentes. Verificado en Chromium de escritorio con pruebas automatizadas (migración v1→v2 con datos reales de v0.2.2, fallo simulado a mitad de la migración, aislamiento entre proyectos, paquetes y restauración de respaldos v1/v2). **Sin probar aún en dispositivo real:** cámara, micrófono, compartir y modo avión (ver pruebas manuales abajo).
 
 ## Estructura
 
@@ -113,6 +113,13 @@ Al abrir un activo desde la lista y volver (botón atrás o *Listo*), la lista q
 
 En Inicio, el botón **Orden** (debajo de los filtros) permite ordenar por niveles: hasta 4, cada uno con sentido ↑/↓. Campos: Edificio, Piso, Departamento, ID del activo, TIO (precarga), Fecha de registro y Estado de inspección. Predeterminado: **Edificio ↑ · Piso ↓ · Departamento ↑**; *Restablecer* vuelve a él. El orden se guarda en el teléfono.
 - Edificios e IDs en orden natural (B2 antes que B10). Pisos según la lista de pisos (Azotea arriba de todo); **Exterior** y **Toda la planta** siempre al final del edificio; los valores vacíos siempre al final. Empates: por ID.
+
+## Pasar entre activos desde la ficha (v0.3.11)
+
+- Al abrir un activo desde la lista aparece arriba `‹  3 of 240 · swipe ⇆  ›`: con las flechas o **deslizando a los lados** se pasa al activo anterior o siguiente, en el mismo orden y con los mismos filtros de la lista.
+- El deslizamiento no se activa sobre las fotos, el campo de notas, el grabador ni en los bordes de la pantalla (gesto "atrás" del sistema). En computadora funcionan las teclas ← / →.
+- Lo escrito se guarda antes de cambiar de activo. "Atrás" regresa a la lista, centrada en el último activo visto.
+- No aparece al crear un activo nuevo ni al abrir un activo sin pasar por la lista.
 
 ## Interfaz en inglés y filtros múltiples (v0.3.10)
 

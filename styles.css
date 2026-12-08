@@ -146,6 +146,15 @@ dialog .scroll { max-height: 40vh; overflow: auto; margin: 8px 0; font-size: .95
 .savebar #s-next, .savebar #s-save.primary { flex: 2 1 100%; min-height: 68px; font-size: 1.2rem; }
 .savebar .btn.subtle { flex: 0 1 auto; border-width: 1px; }
 .asset-h1 { margin-bottom: 8px; }
+/* previous / next asset (v0.3.11) */
+.anav { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.anav-b { min-width: 52px; font-size: 1.5rem; line-height: 1; padding: 6px 0; }
+.anav-pos { flex: 1; text-align: center; }
+#app.slide-l { animation: slide-l .22s ease-out; }
+#app.slide-r { animation: slide-r .22s ease-out; }
+@keyframes slide-l { from { transform: translateX(28px); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes slide-r { from { transform: translateX(-28px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #app.slide-l, #app.slide-r { animation: none; } }
 .copied-note { background: var(--primary-soft); color: var(--text); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; font-weight: 600; }
 /* Previous saved asset: stays until the next save, so the confirmation can't be missed */
 .prev-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; margin: 0 0 12px; border-radius: 14px; background: color-mix(in srgb, var(--ok) 14%, transparent); border: 2px solid var(--ok); }
