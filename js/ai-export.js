@@ -13,7 +13,7 @@ import { projectSlug } from './projects.js';
 import { FIELDS, DATA_FIELDS, headerFor, measureIn, buildingStatus, projectUnit } from './bldg-schema.js';
 import { createZipWriter, fileStamp, partitionBySize, extOf, readBlobBytes, sha256Hex } from './ziputil.js';
 
-export const EXPORT_SCHEMA_VERSION = 4; // 4: English file names, tags and warnings // 3: preloaded assets (typing_input_order, preloaded, inspected_at, prelist)
+export const EXPORT_SCHEMA_VERSION = 5; // 5: preload_snapshot + import_meta on preloaded assets (additive) // 4: English file names, tags and warnings // 3: preloaded assets (typing_input_order, preloaded, inspected_at, prelist)
 const RECORD_OVERHEAD = 6144; // bytes of json/txt per record for part planning
 
 // ---------------------------------------------------------------- pure helpers (Node-testable)
@@ -183,7 +183,10 @@ An appraiser (MRICS) walked an industrial plant and captured **raw evidence**: p
 ## Preloaded assets (prior list)
 - \`preloaded: true\`: the asset came from a prior list (e.g. the M&E sheet of the costing template) and the appraiser verified it on site if \`inspected_at\` has a date. \`not_inspected\` in \`warnings\` = not verified: treat it as desk data, not confirmed.
 - \`typing_input_order\` (TIO): row number in the original list. **Use it to match** the result with the *Typing Input Order* column of the costing Excel.
-- \`prelist\`: the original fields of the row (make, model, serial, year, size, condition, field_notes, …). The note (\`notes\`) starts with those same data concatenated (line \`[PRELOAD · TIO n]\`, or \`[PRECARGA · TIO n]\` in older imports) followed by what the appraiser added on site. If photos or voice contradict the list, **the field evidence prevails**.
+- \`prelist\`: the original fields of the row (make, model, serial, year, size, condition, field_notes, …). Since schema 5 the note (\`notes\`) starts with the row's *App Note* only (or a short description/make/model line when the list had none), followed by what the appraiser added on site. In older exports it starts with the row data concatenated (line \`[PRELOAD · TIO n]\` or \`[PRECARGA · TIO n]\`). If photos or voice contradict the list, **the field evidence prevails**.
+- \`preload_snapshot\` (schema 5; \`null\` on field-captured assets and on assets preloaded before app 0.3.13): the row exactly as it was imported, written once and **never modified**: \`description\`, \`make\`, \`model\`, \`serial\`, \`year\`, \`qty\`, \`size\`, \`building\` (code), \`floor\`, \`department\`, \`app_note\` (the note the asset started with). Absent fields are \`""\`. **Change detection:** compare the current record with it: \`building_code\`, \`floor\`, \`department\` directly; \`notes\` against \`app_note\` (anything added after it is on-site information); and the description/make/model/serial/year/qty/size you extract from notes, voice and photos against the snapshot. If anything differs → *modified on site*; if nothing differs → *preloaded, unchanged*. Without a snapshot, use \`prelist\` as the reference.
+- \`import_meta\` (schema 5, \`null\` when absent): \`file_name\` (imported file), \`imported_at\` (ISO date), \`import_batch_id\` (same value for every asset of one import), \`project_code\` (project slug, as in the ZIP names), \`project_id\`.
+- In \`assets.csv\` both appear as JSON text in the columns \`preload_snapshot\` and \`import_meta\` (empty when absent).
 - Assets without \`preloaded\` were recorded directly in the field (they were not in the list).
 
 ## Warnings per record (\`warnings\`)
@@ -313,6 +316,7 @@ export async function exportForAI(h, opts) {
         warnings: it.warnings,
         preloaded: !!a.preloaded, typing_input_order: a.typing_input_order ?? null, inspected_at: a.preloaded ? a.inspected_at || null : a.created_at,
         prelist: a.prelist || null,
+        preload_snapshot: a.preload_snapshot || null, import_meta: a.import_meta || null,
         photos: it.photos.map((p, i) => ({ path: fileEntry(it, 'photo', p, it.names.photoNames[i], 'asset', a.id, it.label), tag: exportTag(p.tag), copied: !!p.copied, source: p.source || 'camera', width: p.width ?? null, height: p.height ?? null, captured_at: p.captured_at ?? null })),
         audios: it.audios.map((x, i) => ({ path: fileEntry(it, 'audio', x, it.names.audioNames[i], 'asset', a.id, it.label), copied: !!x.copied, mime_type: x.mime_type ?? null, duration_s: x.duration_s ?? null, recorded_at: x.recorded_at ?? null }))
       };
@@ -330,8 +334,8 @@ export async function exportForAI(h, opts) {
   };
   const indexJson = JSON.stringify(index, null, 2);
   const assetsCsv = csv([
-    ['display_id', 'typing_input_order', 'preloaded', 'inspected', 'id', 'building_code', 'building_name', 'floor', 'department', 'notes', 'n_photos', 'n_audios', 'photo_tags', 'warnings', 'copied_from', 'previous_display_ids', 'created_at', 'updated_at', 'inspector', 'gps_lat', 'gps_lon', 'gps_accuracy_m', 'folder', 'part'],
-    ...indexAssets.map((d) => [d.display_id, d.typing_input_order, d.preloaded ? 1 : 0, d.preloaded ? (d.inspected_at ? 1 : 0) : 1, d.id, d.building_code, d.building_name, d.floor, d.department, d.notes, d.photos.length, d.audios.length, d.photos.map((p) => p.tag).filter(Boolean).join(' '), d.warnings.join(' '), d.copied_from, d.previous_display_ids.join(' '), d.created_at, d.updated_at, d.inspector, d.gps?.lat, d.gps?.lon, d.gps?.accuracy_m, d.folder, d.part])
+    ['display_id', 'typing_input_order', 'preloaded', 'inspected', 'id', 'building_code', 'building_name', 'floor', 'department', 'notes', 'n_photos', 'n_audios', 'photo_tags', 'warnings', 'copied_from', 'previous_display_ids', 'created_at', 'updated_at', 'inspector', 'gps_lat', 'gps_lon', 'gps_accuracy_m', 'folder', 'part', 'preload_snapshot', 'import_meta'],
+    ...indexAssets.map((d) => [d.display_id, d.typing_input_order, d.preloaded ? 1 : 0, d.preloaded ? (d.inspected_at ? 1 : 0) : 1, d.id, d.building_code, d.building_name, d.floor, d.department, d.notes, d.photos.length, d.audios.length, d.photos.map((p) => p.tag).filter(Boolean).join(' '), d.warnings.join(' '), d.copied_from, d.previous_display_ids.join(' '), d.created_at, d.updated_at, d.inspector, d.gps?.lat, d.gps?.lon, d.gps?.accuracy_m, d.folder, d.part, d.preload_snapshot ? JSON.stringify(d.preload_snapshot) : '', d.import_meta ? JSON.stringify(d.import_meta) : ''])
   ]);
   const bRows = buildings.map((b) => { const c = countsOf(media, b.id); return { b, c }; });
   const buildingsCsv = csv([

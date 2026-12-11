@@ -12,7 +12,7 @@ Especificación completa: `BRIEF_App_Inspeccion_Activos.md` (léela antes de cam
 - El ID visible (`display_id`, `B1-GA-A001`) solo se asigna dentro de `saveAsset`/`assignMissingDisplayIds` (transacción con el contador); nunca a mano. El proyecto activo de `h.state` puede estar desfasado: lee `last_context` de la base.
 - Edificios: el modelo vive en `js/bldg-schema.js` (columnas del Excel, listas, unidades). Los campos van en `building.fields`; las medidas como `{value, unit, expr}`. Los medios del edificio usan `blobs.asset_id` = id del edificio; el formulario es el único que escribe el registro (más importación/restauración).
 - La exportación para IA (`js/ai-export.js`) es un contrato con el procesamiento posterior: si cambias estructura o campos, sube `EXPORT_SCHEMA_VERSION` y actualiza `README_AI` (`readmeIA` en `js/ai-export.js`) y el README.
-- Activos precargados (`preloaded`, `typing_input_order`, `prelist`, `inspected_at`) se crean solo con `importPreloadedAssets` (`js/data.js`); el parser vive en `js/asset-import.js` y nunca importa la hoja Mobile. El TIO es la llave de cruce con el Excel de costeo: no lo cambies.
+- Activos precargados (`preloaded`, `typing_input_order`, `prelist`, `inspected_at`, `preload_snapshot`, `import_meta`) se crean solo con `importPreloadedAssets` (`js/data.js`); el parser vive en `js/asset-import.js` y nunca importa la hoja Mobile. El TIO es la llave de cruce con el Excel de costeo: no lo cambies. `preload_snapshot` se escribe una sola vez al crear el activo y nunca se modifica; la nota visible es solo el *App Note*.
 - Un activo está "por exportar" si `!exported_at || updated_at > exported_at`; no toques `updated_at` al marcar `exported_at`.
 
 ## Probar

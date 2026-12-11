@@ -55,7 +55,7 @@ export function pick(h, { title, items, newLabel, newAlways = false, current }) 
 }
 
 // ---------- multi-select picker (filters) ----------
-// items: [{value, label, count}]. Resolves with the selected values (array) or null if cancelled.
+// items: [{value, label, sub?, count}]. Resolves with the selected values (array) or null if cancelled.
 function multiPick(h, { title, items, selected = [] }) {
   return new Promise((resolve) => {
     const d = h.$dlg;
@@ -67,11 +67,11 @@ function multiPick(h, { title, items, selected = [] }) {
       <div class="scroll pk-list" id="mp-list"></div>
       <div class="actions"><button class="btn primary" id="mp-ok"></button><button class="btn" id="mp-cancel">Cancel</button></div>`;
     const $q = d.querySelector('#mp-q'); const $list = d.querySelector('#mp-list'); const $ok = d.querySelector('#mp-ok');
-    const shown = () => { const q = normSearch($q.value).trim(); return items.filter((i) => !q || normSearch(i.label).includes(q)); };
+    const shown = () => { const q = normSearch($q.value).trim(); return items.filter((i) => !q || normSearch(i.label + ' ' + (i.sub || '')).includes(q)); };
     const paintOk = () => { $ok.textContent = sel.size ? `Apply (${sel.size})` : 'Apply (all)'; };
     const draw = () => {
       const list = shown();
-      $list.innerHTML = list.length ? list.map((i) => `<label class="mp-item${sel.has(i.value) ? ' on' : ''}"><input type="checkbox" value="${h.esc(i.value)}"${sel.has(i.value) ? ' checked' : ''}><span>${h.esc(i.label)}</span><small>${i.count}</small></label>`).join('') : '<p class="muted">No results.</p>';
+      $list.innerHTML = list.length ? list.map((i) => `<label class="mp-item${sel.has(i.value) ? ' on' : ''}"><input type="checkbox" value="${h.esc(i.value)}"${sel.has(i.value) ? ' checked' : ''}><span>${h.esc(i.label)}${i.sub ? `<em class="mp-sub">${h.esc(i.sub)}</em>` : ''}</span><small>${i.count}</small></label>`).join('') : '<p class="muted">No results.</p>';
       $list.querySelectorAll('input').forEach((cb) => (cb.onchange = () => { if (cb.checked) sel.add(cb.value); else sel.delete(cb.value); cb.parentElement.classList.toggle('on', cb.checked); paintOk(); }));
       paintOk();
     };
@@ -572,8 +572,12 @@ export async function viewHome(h, params) {
   const buildingsSeen = [...new Set(saved.map((x) => x.building_code))].sort((x, y) => x.localeCompare(y, 'en', { numeric: true }));
   const floorsSeen = [...FLOORS.filter((f) => saved.some((x) => x.floor === f)), ...[...new Set(saved.map((x) => x.floor).filter((f) => f && !FLOORS.includes(f)))].sort()];
   const deptsSeen = [...new Set(saved.map((x) => x.department).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'en'));
+  // Building names for the filter: the project's building list first, else the name stored on the asset.
+  const bName = new Map();
+  for (const x of saved) if (x.building_code && x.building_name && !bName.has(x.building_code)) bName.set(x.building_code, x.building_name);
+  for (const b of blds) bName.set(b.code, b.name);
   const FILTERS = {
-    b: { title: 'Building', values: buildingsSeen, field: 'building_code', label: (v) => v },
+    b: { title: 'Building', values: buildingsSeen, field: 'building_code', label: (v) => v, sub: (v) => bName.get(v) || '' },
     f: { title: 'Floor', values: floorsSeen, field: 'floor', label: floorLabel },
     d: { title: 'Department', values: deptsSeen, field: 'department', label: (v) => v }
   };
@@ -691,7 +695,7 @@ export async function viewHome(h, params) {
   const wireFilters = () => h.$app.querySelectorAll('.fbtn[data-f]').forEach((btn) => (btn.onclick = async () => {
     const k = btn.dataset.f; const F = FILTERS[k];
     const counts = new Map(); for (const x of saved) { const v = x[F.field]; counts.set(v, (counts.get(v) || 0) + 1); }
-    const r = await multiPick(h, { title: F.title, items: F.values.map((v) => ({ value: v, label: F.label(v), count: counts.get(v) || 0 })), selected: filters[k] });
+    const r = await multiPick(h, { title: F.title, items: F.values.map((v) => ({ value: v, label: F.label(v), sub: F.sub ? F.sub(v) : '', count: counts.get(v) || 0 })), selected: filters[k] });
     if (!r) return;
     filters[k] = r; filters.limit = 50;
     repaintFilters(); drawList();
