@@ -199,7 +199,7 @@ async function importFile(h, file) {
         ${hasA ? `<h3 class="imp-sec">📦 Preloaded assets <span class="muted small">sheet “${h.esc(assetsParsed.sheet)}”</span></h3>
         ${assetsParsed.ignoredSheets.length ? `<p class="muted small">Sheets not imported: ${assetsParsed.ignoredSheets.map(h.esc).join(', ')} (only M&amp;E is loaded).</p>` : ''}
         <div class="imp-stats"><div><b>${aPlan.create.length}</b><span>new</span></div><div><b>${aPlan.update.length}</b><span>updated</span></div><div><b>${aPlan.unchanged.length}</b><span>already there</span></div><div class="${assetsParsed.errors.length ? 'bad' : ''}"><b>${assetsParsed.errors.length}</b><span>rows with errors</span></div></div>
-        <p class="muted small">Each asset is left <strong>to inspect</strong> with its ID (e.g. B1-P004), its <strong>TIO</strong> to match the Excel, and a note with all the row data. You can add more assets on site as usual.</p>
+        <p class="muted small">Each asset is left <strong>to inspect</strong> with its ID (e.g. B1-P004), its <strong>TIO</strong> to match the Excel, and its App Note as the note. You can add more assets on site as usual.</p>
         ${aPlan.newBuildings.length ? `<p class="warn-box">${aPlan.newBuildings.length} building(s) not in the list will be created: ${aPlan.newBuildings.map(h.esc).join(', ')}.</p>` : ''}
         ${existingAssets.some((x) => x.typing_input_order) ? `<fieldset class="imp-mode"><legend>Assets that already exist (same TIO)</legend>
           <label class="radio"><input type="radio" name="imp-amode" value="new"${aMode === 'new' ? ' checked' : ''}> Only add new ones (recommended)</label>
@@ -235,7 +235,10 @@ async function importFile(h, file) {
           aRes = await importPreloadedAssets(pid, {
             creates: aPlan.create.map((row) => ({ row, building: bOf(row.building) })),
             updates: aPlan.update.map((u) => ({ cur: u.cur, row: u.row, building: bOf(u.row.building) }))
-          }, { deviceId: h.state.deviceId, displayIdFor: displayIdForTio });
+          }, {
+            deviceId: h.state.deviceId, displayIdFor: displayIdForTio,
+            importMeta: { file_name: file.name, imported_at: nowIso(), import_batch_id: crypto.randomUUID(), project_code: projectSlug(await db.get('projects', pid)) }
+          });
         }
         d.close();
         const parts = [];

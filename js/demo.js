@@ -146,7 +146,7 @@ export async function seedDemo({ inspector = '', deviceId = null } = {}) {
     { tio: '103', building: 'B2', floor: '1', department: 'Warehouse', qty: '2', description: 'DOCK LEVELERS', make: 'RITE-HITE', size: '6 FT X 8 FT, 30,000 LB', field_notes: 'PRELIST FROM CLIENT DOCUMENTS - VERIFY ON SITE' }
   ];
   await importPreloadedAssets(pid, {
-    creates: PRE.map(({ inspected, ...f }) => ({ building: bByCode[f.building], row: { tio: f.tio, floor: mapFloor(f.floor), department: f.department, note: buildNote(f, null), prelist: f, inspected } }))
+    creates: PRE.map(({ inspected, ...f }) => ({ building: bByCode[f.building], row: { tio: f.tio, floor: mapFloor(f.floor), department: f.department, note: buildNote(f), prelist: f, inspected } }))
   }, { deviceId, displayIdFor: displayIdForTio });
   await setActiveProject(pid);
   await db.setSetting(DEMO_FLAG, true);

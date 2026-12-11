@@ -2,7 +2,7 @@
 
 App web instalable para registrar activos en campo, 100 % offline después de la primera carga. Sitio estático (HTML + CSS + JS, sin build) pensado para GitHub Pages. La especificación completa está en `BRIEF_App_Inspeccion_Activos.md`.
 
-**Estado: v0.3.12 — el filtro de edificios muestra código y nombre; pasar al activo anterior o siguiente desde la ficha; app en inglés y filtros de selección múltiple; la lista conserva su posición al volver de un activo; orden configurable de la lista y activos precargados (M&E) además del plan v0.3 completo: F0 (proyectos), F1 (captura rápida), F2 (edificios), F3 (plantilla e importación), F4 (exportación para IA), F5 (reporte PDF) y F6 (pulido, temas y proyecto de prueba).** Sobre la base v0.2 (registro, fotos, audio, exportación ZIP, respaldo) se agregan proyectos, código de valuador, paquete de proyecto y la migración segura de los datos existentes. Verificado en Chromium de escritorio con pruebas automatizadas (migración v1→v2 con datos reales de v0.2.2, fallo simulado a mitad de la migración, aislamiento entre proyectos, paquetes y restauración de respaldos v1/v2). **Sin probar aún en dispositivo real:** cámara, micrófono, compartir y modo avión (ver pruebas manuales abajo).
+**Estado: v0.3.13 — nota limpia en los activos precargados y datos de la precarga (`preload_snapshot`, `import_meta`) en la exportación para IA; el filtro de edificios muestra código y nombre; pasar al activo anterior o siguiente desde la ficha; app en inglés y filtros de selección múltiple; la lista conserva su posición al volver de un activo; orden configurable de la lista y activos precargados (M&E) además del plan v0.3 completo: F0 (proyectos), F1 (captura rápida), F2 (edificios), F3 (plantilla e importación), F4 (exportación para IA), F5 (reporte PDF) y F6 (pulido, temas y proyecto de prueba).** Sobre la base v0.2 (registro, fotos, audio, exportación ZIP, respaldo) se agregan proyectos, código de valuador, paquete de proyecto y la migración segura de los datos existentes. Verificado en Chromium de escritorio con pruebas automatizadas (migración v1→v2 con datos reales de v0.2.2, fallo simulado a mitad de la migración, aislamiento entre proyectos, paquetes y restauración de respaldos v1/v2). **Sin probar aún en dispositivo real:** cámara, micrófono, compartir y modo avión (ver pruebas manuales abajo).
 
 ## Estructura
 
@@ -97,15 +97,24 @@ Se puede precargar la lista de maquinaria y equipo (M&E) y verificarla en planta
 - **Importar**: Edificios → **⬆ Importar Excel**. Un mismo archivo puede traer edificios, activos o ambos: la *Plantilla de activos* de la app (Edificios → Precarga → *Plantilla de activos*) o directamente el **costing template** (hojas de edificios y **M&E**; la hoja **Mobile** nunca se importa). La vista previa muestra edificios y activos por separado (nuevos, ya existentes, filas con error, edificios que se crearán).
 - **Cada activo precargado** recibe:
   - ID `{EDIFICIO}-P{TIO}` (p. ej. `B1-P004`) y el campo `typing_input_order` (**TIO**) para cruzar con la columna *Typing Input Order* del Excel de costeo (se ve en la lista y se puede buscar: “TIO 4”);
-  - una **nota** con todos los datos de la fila concatenados (`[PRECARGA · TIO n] descripción`, marca, modelo, serie, año, tamaño, condición, lote padre, ubicación original, notas de campo…), que el valuador puede ampliar;
+  - como **nota** solo el texto de la columna *App Note* (desde v0.3.13; si la fila no la trae, una nota corta con cantidad y descripción, marca/modelo/serie/año/tamaño y calificador/adicional/condición), que el valuador puede ampliar. Ni el TIO, ni `[PRELOAD]`, ni el archivo de origen van en la nota (antes de v0.3.13 la nota llevaba todos los datos de la fila concatenados);
   - los campos originales en `prelist` (van al ZIP para la IA);
   - estado **Por inspeccionar**. En el activo, **✓ Marcar inspeccionado** (no exige foto); se puede desmarcar. La columna *Inspected* = YES del archivo los importa ya inspeccionados.
 - Ubicación: edificio sin código → `SIN-EDIF` (reasignar en sitio); se crean los edificios que falten (`YARD`, `THROUGHOUT`…). Pisos: `MEZZ` → MEZZANINE 1, `YARD`/`OUT` → EXTERIOR, `ROOF` → AZOTEA, `THROUGHOUT` → TODA LA PLANTA (nuevos valores en la lista de pisos). Los departamentos se agregan al proyecto.
 - **Líneas de lote** (*Part of a Lot? = YES*): cada línea es un activo; su nota indica el lote padre (la fila anterior sin YES) con su TIO.
 - Se pueden **agregar más activos** en sitio como siempre (`B5-GA-A001`…). Reimportar el mismo archivo no duplica (cruce por TIO); opción de actualizar nota/ubicación de los que aún no se inspeccionan.
 - Avance: tarjeta *Precarga: X de Y inspeccionados* en Inicio (filtro **Por inspeccionar**), conteo por edificio en Edificios, aviso en Exportar y tabla por edificio en el reporte PDF.
-- Exportación para IA (esquema 3): `preloaded`, `typing_input_order`, `inspected_at`, `prelist` y aviso `no_inspeccionado`; `README_IA.md` explica cómo usarlos.
+- Exportación para IA (esquema 3; esquema 5 desde v0.3.13, ver abajo): `preloaded`, `typing_input_order`, `inspected_at`, `prelist` y aviso `no_inspeccionado`; `README_IA.md` explica cómo usarlos.
 - Importar edificios ahora acepta una columna **Notes**, ignora las filas de la plantilla que solo tienen código y resume en un aviso por columna las fórmulas sin valor calculado. Las notas o datos importados no cambian el estado del edificio (sigue *Pendiente* hasta capturar algo en campo).
+
+### Datos ocultos de la precarga (v0.3.13)
+
+Al importar, cada activo **nuevo** guarda dos datos que no se ven en la app pero sí salen en *Export for AI* (esquema **5**):
+
+- `import_meta`: `file_name`, `imported_at`, `import_batch_id` (el mismo para todos los activos de una importación), `project_code` (el nombre del proyecto en formato de archivo, como en los ZIP) y `project_id`.
+- `preload_snapshot`: la fila tal como entró — `description`, `make`, `model`, `serial`, `year`, `qty`, `size`, `building`, `floor`, `department` y `app_note` (la nota inicial). Se escribe una sola vez y **nunca se modifica** (ni al editar el activo ni al reimportar en modo *actualizar*).
+- Dónde salen en el ZIP: en `index.json` (cada activo) y en el `{ID}.json` de cada activo como objetos (`null` si no hay), y en `assets.csv` como texto JSON en dos columnas nuevas al final (`preload_snapshot`, `import_meta`; vacías si no hay). `README_AI.md` explica cómo comparar para marcar *modificado en sitio* / *precargado sin cambios*.
+- Los activos precargados antes de v0.3.13 y los capturados en campo no tienen estos datos y funcionan igual; las exportaciones de esquema 4 siguen siendo válidas (el esquema 5 solo agrega campos).
 
 ## Orden de la lista de activos (v0.3.8)
 
@@ -186,12 +195,12 @@ B-05,"Taller de Mantenimiento, Anexo"
 
 ## Formato del ZIP exportado (v0.3 F4, para procesar con IA)
 
-`inspection_{proyecto}_{códigoValuador}_{AAAAMMDD-HHmm}_part{n}of{total}.zip` (desde v0.3.10, esquema 4: nombres en inglés)
+`inspection_{proyecto}_{códigoValuador}_{AAAAMMDD-HHmm}_part{n}of{total}.zip` (desde v0.3.10, esquema 4: nombres en inglés; v0.3.13, esquema 5: `preload_snapshot` e `import_meta`)
 
 ```
 README_AI.md      instrucciones para la IA: qué es, cómo leerlo, IDs, fotos/placas, copias, avisos, unidades
 index.json        todos los registros de la exportación con rutas a sus archivos y la parte donde está cada uno
-assets.csv        un activo por fila (ID, ubicación, notas, nº fotos/audios, etiquetas, avisos, copia, GPS, carpeta, parte)
+assets.csv        un activo por fila (ID, ubicación, notas, nº fotos/audios, etiquetas, avisos, copia, GPS, carpeta, parte, preload_snapshot, import_meta)
 buildings.csv     33 columnas del Excel de levantamiento (unidades del proyecto) + estado, conteos, notas, carpeta, parte
 files.csv         un archivo por fila (ruta, parte, dueño, tipo, etiqueta, copia, mime, bytes, fecha)
 manifest.json     archivos de ESTA parte con SHA-256 y tamaño

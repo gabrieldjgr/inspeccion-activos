@@ -1,6 +1,6 @@
 // Asset precharge (v0.3.7): import M&E asset lists (the costing template's "M&E" sheet, or the app's asset
-// template) as PRELOADED assets: location + one concatenated note with every source field, a cross-reference
-// to "Typing Input Order" (TIO), and an inspected flag the valuer sets in the field. Pure: no DOM / IndexedDB.
+// template) as PRELOADED assets: location + the "App Note" as the visible note (a short clean fallback when absent;
+// every source field stays in prelist), a cross-reference to "Typing Input Order" (TIO), and an inspected flag the valuer sets in the field. Pure: no DOM / IndexedDB.
 import { readXlsx, writeXlsx } from './xlsx.js';
 import { decodeBytes, detectDelimiter, parseRecords } from './csv.js';
 
@@ -36,7 +36,6 @@ export const SOURCE_FIELDS = [
   { key: 'inspected', header: 'Inspected', label: 'Inspected', aliases: ['inspected', 'inspeccionado', 'verificado'] }
 ];
 const KEY_OF = (() => { const m = new Map(); for (const f of SOURCE_FIELDS) for (const a of f.aliases) if (!m.has(a)) m.set(a, f.key); return m; })();
-const LABEL = Object.fromEntries(SOURCE_FIELDS.map((f) => [f.key, f.label]));
 
 // Floors of the source -> the app's floor list (the original is kept in the note and in prelist).
 export function mapFloor(raw) {
@@ -61,29 +60,18 @@ const cellText = (c) => {
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Math.round(v * 1e6) / 1e6);
   return String(v).replace(/\r\n/g, '\n').trim();
 };
-const fmtMoney = (s) => { const n = Number(s); return Number.isFinite(n) && s !== '' ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : s; };
-// Excel serial date -> YYYY-MM-DD
-const fmtDate = (s) => { const n = Number(s); if (Number.isFinite(n) && n > 20000 && n < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + n * 86400000); return d.toISOString().slice(0, 10); } return s; };
 
-// The concatenated note: every non-empty source field, labelled, in a stable order.
-export function buildNote(f, lotParent) {
-  const L = [];
+// Fallback note when the row has no "App Note": only what an appraiser needs to recognise the equipment.
+// No technical data (TIO, page/line, asset no., cost, original location, file): those live in prelist.
+const LOT_INCL = /^\s*including,?\s*but\s*not\s*limited\s*to:?\s*/i;
+export function buildNote(f) {
   const head = [f.qty && f.qty !== '1' ? `(${f.qty})` : '', f.description].filter(Boolean).join(' ');
-  L.push(`[PRELOAD${f.tio ? ' · TIO ' + f.tio : ''}] ${head || 'NO DESCRIPTION'}`);
-  const pairs = (keys) => keys.filter((k) => f[k]).map((k) => `${LABEL[k]}: ${k === 'hist_cost' ? fmtMoney(f[k]) : k === 'date_acquired' ? fmtDate(f[k]) : f[k]}`);
-  const lines = [
-    pairs(['make', 'model', 'serial']),
-    pairs(['year', 'size']),
-    pairs(['qty', 'qualifier', 'condition']),
-    pairs(['additional']),
-    lotParent ? [`Part of lot: ${lotParent.description || '—'}${lotParent.tio ? ' (TIO ' + lotParent.tio + ')' : ''}`] : (f.lot && /^y/i.test(f.lot) ? ['Part of a lot: YES'] : []),
-    pairs(['asset_no', 'appraiser', 'page', 'line']),
-    pairs(['hist_cost', 'date_acquired']),
-    [`Original location: ${[f.building || '—', f.floor || '—', f.department || '—'].join(' · ')}`],
-    pairs(['field_notes'])
-  ];
-  for (const l of lines) if (l.length) L.push(l.join(' · '));
-  return L.join('\n');
+  const join = (xs) => xs.filter(Boolean).join(' · ');
+  return [
+    head,
+    join([[f.make, f.model].filter(Boolean).join(' '), f.serial ? `S/N ${f.serial}` : '', f.year, f.size]),
+    join([f.qualifier, (f.additional || '').replace(LOT_INCL, ''), f.condition])
+  ].filter(Boolean).join('\n');
 }
 
 function findHeader(rows) {
@@ -101,7 +89,7 @@ function findHeader(rows) {
 // sheet (AI Bldg #, Building Name, … Notes) never qualifies.
 const isAssetSheet = (rows) => { const h = findHeader(rows); return !!(h && h.keys.includes('building') && (h.keys.includes('description') || (h.keys.includes('note') && h.keys.includes('tio')))); };
 
-// bytes (xlsx or csv) -> { sheet, ignoredSheets, rows:[{line, tio, building, floor, floorRaw, department, note, inspected, prelist, lotParent}], errors, warnings }
+// bytes (xlsx or csv) -> { sheet, ignoredSheets, rows:[{line, tio, building, floor, floorRaw, department, note, appNote, inspected, prelist, lotParent}], errors, warnings }
 export function parseAssetsFile(bytes, fileName) {
   const out = { sheet: null, ignoredSheets: [], rows: [], errors: [], warnings: [] };
   let matrix;
@@ -149,7 +137,7 @@ export function parseAssetsFile(bytes, fileName) {
     const { note: givenNote, inspected: _i, ...prelist } = f;
     out.rows.push({
       line, tio, building, floor: mapFloor(f.floor), floorRaw: f.floor || '', department: (f.department || '').toUpperCase(),
-      note: givenNote || buildNote(f, lotParent), inspected: insp, prelist, lotParent
+      note: givenNote || buildNote(f), appNote: givenNote || '', inspected: insp, prelist, lotParent
     });
   }
   if (!out.rows.length && !out.errors.length) out.errors.push({ line: 0, msg: 'The asset sheet has no rows below the headers.' });

@@ -36,6 +36,9 @@ Asset record (store 'assets', keyPath 'id'):
   typing_input_order:'123' (TIO, cross-reference with the costing Excel), prelist:{original source fields},
   inspected_at:null|iso (the valuer marks it in the field; field-captured assets are inspected by nature),
   display_id '{BLDG}-P{TIO}' (e.g. B1-P004) until the building is changed before export,
+  preload_snapshot?:{description, make, model, serial, year, qty, size, building, floor, department, app_note}
+  (v0.3.13: the row as imported; written once at creation, never modified), import_meta?:{file_name,
+  imported_at, import_batch_id, project_code, project_id} (v0.3.13; both hidden in the UI, exported for the AI),
   inspector, device_id, app_version, created_at, updated_at,
   building_id, building_code, building_name (code/name are a snapshot), floor, department, notes,
   gps:{lat,lon,accuracy_m}, exported_at:null|iso }
@@ -226,7 +229,15 @@ export const isInspected = (a) => !a?.preloaded || !!a.inspected_at;
 
 // Store PRELOADED assets in one transaction (seq + display ids computed inside it). rows: parsed rows of
 // asset-import.js with building {id, code, name} resolved. updates: [{cur, row, building}]. Returns counts.
-export async function importPreloadedAssets(projectId, { creates = [], updates = [] }, { deviceId = null, displayIdFor } = {}) {
+// The row as it entered, frozen at creation (never rewritten: the AI compares it with the current asset).
+const SNAPSHOT_KEYS = ['description', 'make', 'model', 'serial', 'year', 'qty', 'size'];
+export const preloadSnapshot = (row, building) => ({
+  ...Object.fromEntries(SNAPSHOT_KEYS.map((k) => [k, (row.prelist && row.prelist[k]) || ''])),
+  building: building.code || '', floor: row.floor || '', department: row.department || '', app_note: row.note || ''
+});
+
+// importMeta (optional): { file_name, imported_at, import_batch_id, project_code } stored as asset.import_meta.
+export async function importPreloadedAssets(projectId, { creates = [], updates = [] }, { deviceId = null, displayIdFor, importMeta = null } = {}) {
   const now = nowIso();
   return db.tx(['settings', 'assets'], 'readwrite', async (st) => {
     const all = await db.wrap(st.assets.index('project_id').getAll(IDBKeyRange.only(projectId)));
@@ -243,7 +254,9 @@ export async function importPreloadedAssets(projectId, { creates = [], updates =
         floor: row.floor, department: row.department, notes: row.note,
         gps: { lat: null, lon: null, accuracy_m: null }, exported_at: null,
         source: 'import', preloaded: true, typing_input_order: row.tio || null, prelist: row.prelist,
-        inspected_at: row.inspected ? now : null
+        inspected_at: row.inspected ? now : null,
+        preload_snapshot: preloadSnapshot(row, building),
+        ...(importMeta ? { import_meta: { ...importMeta, project_id: projectId } } : {})
       });
     }
     for (const { cur: a, row, building } of updates) {
